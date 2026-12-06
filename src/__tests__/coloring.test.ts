@@ -12,13 +12,13 @@ import {
 } from '../modes/coloring/coloringState';
 import { ColoringMode } from '../modes/ColoringMode';
 
-const PUFFIN_ROCK_IDS = [
-  'oona-puffin',
-  'baba-puffin',
-  'mossy-shrew',
-  'may-rabbit',
-  'silky-seal',
-  'bernie-crab',
+const EXTRA_ANIMAL_IDS = [
+  'panda',
+  'lion',
+  'cardinal',
+  'seal',
+  'elephant',
+  'penguin',
 ] as const;
 
 type Point = [number, number];
@@ -147,14 +147,14 @@ function buildRegionHitTester(region: ColoringRegion): (x: number, y: number) =>
 }
 
 describe('coloring scenes and state', () => {
-  it('provides all 18 chunky toddler scenes including the 6 Puffin Rock characters with unique region IDs', () => {
+  it('provides all 18 chunky toddler scenes including the 6 animal scenes with unique region IDs', () => {
     expect(COLORING_SCENES).toHaveLength(18);
     expect(COLORING_SCENES[0].id).toBe('rainbow');
     const ids = COLORING_SCENES.map((s) => s.id);
     expect(new Set(ids).size).toBe(18);
 
-    for (const puffinId of PUFFIN_ROCK_IDS) {
-      expect(ids).toContain(puffinId);
+    for (const animalId of EXTRA_ANIMAL_IDS) {
+      expect(ids).toContain(animalId);
     }
 
     for (const scene of COLORING_SCENES) {
@@ -165,14 +165,15 @@ describe('coloring scenes and state', () => {
     }
   });
 
-  it('ensures every region in all 6 Puffin Rock scenes has generous exposed (non-occluded) area', () => {
+  it('ensures every region in all 6 animal scenes is chunky, simple (<= 8 regions), and non-occluded', () => {
     const step = 4;
     const cellArea = step * step;
 
-    for (const sceneId of PUFFIN_ROCK_IDS) {
+    for (const sceneId of EXTRA_ANIMAL_IDS) {
       const scene = COLORING_SCENES.find((s) => s.id === sceneId);
       expect(scene, `missing scene ${sceneId}`).toBeDefined();
       if (!scene) continue;
+      expect(scene.regions.length).toBeLessThanOrEqual(8);
 
       const testers = scene.regions.map((r) => ({ id: r.id, test: buildRegionHitTester(r) }));
       const exposedCounts = new Map<string, number>(scene.regions.map((r) => [r.id, 0]));
@@ -194,8 +195,8 @@ describe('coloring scenes and state', () => {
         const exposedArea = (exposedCounts.get(region.id) ?? 0) * cellArea;
         expect(
           exposedArea,
-          `scene "${sceneId}" region "${region.id}" should not be occluded and must have a generous tappable area`,
-        ).toBeGreaterThanOrEqual(900);
+          `scene "${sceneId}" region "${region.id}" should not be occluded and must have a huge toddler-friendly area`,
+        ).toBeGreaterThanOrEqual(1800);
       }
     }
   });
