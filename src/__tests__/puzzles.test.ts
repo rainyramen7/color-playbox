@@ -1,10 +1,14 @@
+import { createElement } from 'react';
 import { describe, it, expect } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { PUZZLES } from '../modes/puzzles/puzzles';
 import {
   createPuzzleState,
   evaluateSlotDrop,
   placePuzzlePiece,
 } from '../modes/puzzles/puzzleLogic';
+import { PuzzleMode } from '../modes/PuzzleMode';
+import App from '../App';
 
 describe('Peg Puzzles catalog and logic', () => {
   it('defines 10 puzzles (3 inset boards + 7 build-a-picture scenes) with 3-4 unique chunky pieces each', () => {
@@ -79,5 +83,85 @@ describe('Peg Puzzles catalog and logic', () => {
     expect(lastRes.justPlaced).toBe(true);
     expect(lastRes.justCompleted).toBe(true);
     expect(state.complete).toBe(true);
+  });
+});
+
+describe('PuzzleMode UI and Home Screen integration', () => {
+  it('supports tap-piece then tap-slot placement, wrong-slot hint, celebration, reset, and next puzzle', () => {
+    render(createElement(PuzzleMode));
+    const firstPuzzle = PUZZLES[0];
+    const board = screen.getByTestId('puzzle-board');
+    expect(board.getAttribute('data-puzzle')).toBe(firstPuzzle.id);
+    expect(screen.getAllByTestId(/^tray-piece-/)).toHaveLength(firstPuzzle.pieces.length);
+
+    // Select first piece via short tap
+    const piece0 = firstPuzzle.pieces[0];
+    const piece1 = firstPuzzle.pieces[1];
+    const trayBtn0 = screen.getByTestId(`tray-piece-${piece0.id}`);
+    fireEvent.pointerDown(trayBtn0, { pointerId: 1, clientX: 500, clientY: 120 });
+    fireEvent.pointerUp(trayBtn0, { pointerId: 1, clientX: 500, clientY: 120 });
+
+    // Tap wrong slot -> hints matching slot, piece remains unplaced
+    const wrongSlot = board.querySelector(`[data-slot-id="${piece1.id}"]`) as SVGElement;
+    fireEvent.click(wrongSlot);
+    const matchingSlot = board.querySelector(`[data-slot-id="${piece0.id}"]`) as SVGElement;
+    expect(matchingSlot.getAttribute('data-hinted')).toBe('true');
+    expect(screen.getAllByTestId(/^tray-piece-/)).toHaveLength(firstPuzzle.pieces.length);
+
+    // Tap matching slot -> places piece0
+    fireEvent.click(matchingSlot);
+    expect(screen.queryByTestId(`tray-piece-${piece0.id}`)).toBeNull();
+    expect(board.querySelector(`[data-placed-id="${piece0.id}"]`)).toBeTruthy();
+
+    // Place remaining pieces to trigger celebration
+    for (const pc of firstPuzzle.pieces.slice(1)) {
+      const btn = screen.getByTestId(`tray-piece-${pc.id}`);
+      fireEvent.pointerDown(btn, { pointerId: 2, clientX: 500, clientY: 200 });
+      fireEvent.pointerUp(btn, { pointerId: 2, clientX: 500, clientY: 200 });
+      const slot = board.querySelector(`[data-slot-id="${pc.id}"]`) as SVGElement;
+      fireEvent.click(slot);
+    }
+    expect(screen.getByTestId('celebration-overlay')).toBeTruthy();
+
+    // Reset clears all placed pieces
+    fireEvent.click(screen.getByRole('button', { name: 'Reset puzzle' }));
+    expect(screen.getAllByTestId(/^tray-piece-/)).toHaveLength(firstPuzzle.pieces.length);
+
+    // Next advances to puzzle 2
+    fireEvent.click(screen.getByRole('button', { name: 'Next puzzle' }));
+    expect(board.getAttribute('data-puzzle')).toBe(PUZZLES[1].id);
+  });
+
+  it('ignores secondary pointers during drag and recovers if drag ends on window', () => {
+    render(createElement(PuzzleMode));
+    const [p0, p1] = PUZZLES[0].pieces;
+    const btn0 = screen.getByTestId(`tray-piece-${p0.id}`);
+    const btn1 = screen.getByTestId(`tray-piece-${p1.id}`);
+
+    // Start dragging piece 0 with pointer 1; pointer 2 on piece 1 must be ignored
+    fireEvent.pointerDown(btn0, { pointerId: 1, clientX: 500, clientY: 120 });
+    fireEvent.pointerDown(btn1, { pointerId: 2, clientX: 500, clientY: 240 });
+    expect(btn0.getAttribute('data-dragging')).toBe('true');
+    expect(btn1.getAttribute('data-dragging')).toBe('false');
+
+    // Release outside on window -> recovers cleanly so pointer 3 can pick up piece 1
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 10, clientY: 10 });
+    expect(btn0.getAttribute('data-dragging')).toBe('false');
+
+    fireEvent.pointerDown(btn1, { pointerId: 3, clientX: 500, clientY: 240 });
+    expect(btn1.getAttribute('data-dragging')).toBe('true');
+    fireEvent.pointerUp(btn1, { pointerId: 3, clientX: 500, clientY: 240 });
+  });
+
+  it('shows 4 Home Screen tiles and navigates into Peg Puzzles', () => {
+    render(createElement(App));
+    expect(screen.getByRole('button', { name: 'Rainbow Trace' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Coloring Pictures' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Count and Color' })).toBeTruthy();
+    const puzzleTile = screen.getByRole('button', { name: 'Peg Puzzles' });
+    expect(puzzleTile).toBeTruthy();
+
+    fireEvent.click(puzzleTile);
+    expect(screen.getByTestId('puzzle-board')).toBeTruthy();
   });
 });

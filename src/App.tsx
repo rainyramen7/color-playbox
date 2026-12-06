@@ -3,8 +3,9 @@ import { HomeButton } from './components/HomeButton';
 import { TraceMode } from './modes/TraceMode';
 import { ColoringMode } from './modes/ColoringMode';
 import { CountMode } from './modes/CountMode';
+import { PuzzleMode } from './modes/PuzzleMode';
 
-export type AppMode = 'home' | 'trace' | 'coloring' | 'count';
+export type AppMode = 'home' | 'trace' | 'coloring' | 'count' | 'puzzle';
 
 export function App() {
   const [mode, setMode] = useState<AppMode>('home');
@@ -114,6 +115,35 @@ export function App() {
                 <text x="168" y="100" textAnchor="middle" fill="#FFFFFF" fontSize="34" fontWeight="900">3</text>
               </svg>
             </button>
+
+            <button
+              type="button"
+              className="home-tile home-tile--puzzle"
+              aria-label="Peg Puzzles"
+              onClick={() => setMode('puzzle')}
+            >
+              <svg className="home-tile-art" viewBox="0 0 220 200" fill="none" aria-hidden="true">
+                {/* Wooden puzzle board preview with 3 snapped shapes + 1 glowing slot */}
+                <rect x="22" y="22" width="176" height="156" rx="28" fill="#FFFDF8" stroke="#E5DCCB" strokeWidth="6" />
+                <polygon
+                  points="74,44 84,68 110,70 90,86 96,112 74,98 52,112 58,86 38,70 64,68"
+                  fill="#FFCA3A"
+                  stroke="#2D2A32"
+                  strokeWidth="5"
+                  strokeLinejoin="round"
+                />
+                <circle cx="148" cy="78" r="28" fill="#3A86FF" stroke="#2D2A32" strokeWidth="5" />
+                <rect x="46" y="114" width="56" height="46" rx="12" fill="#8AC926" stroke="#2D2A32" strokeWidth="5" />
+                <path
+                  d="M148 162 C148 162 118 143 118 125 C118 114 127 107 136 107 C142 107 146 111 148 115 C150 111 154 107 160 107 C169 107 178 114 178 125 C178 143 148 162 148 162 Z"
+                  fill="#FFD6DF"
+                  stroke="#FF4D6D"
+                  strokeWidth="5"
+                  strokeDasharray="8 6"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
           </div>
         </main>
       )}
@@ -121,6 +151,7 @@ export function App() {
       {mode === 'trace' && <TraceMode />}
       {mode === 'coloring' && <ColoringMode />}
       {mode === 'count' && <CountMode />}
+      {mode === 'puzzle' && <PuzzleMode />}
     </div>
   );
 }
