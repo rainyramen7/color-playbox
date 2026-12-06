@@ -123,25 +123,24 @@ export function App() {
               onClick={() => setMode('puzzle')}
             >
               <svg className="home-tile-art" viewBox="0 0 220 200" fill="none" aria-hidden="true">
-                {/* Wooden puzzle board preview with 3 snapped shapes + 1 glowing slot */}
-                <rect x="16" y="14" width="188" height="172" rx="30" fill="#FFFDF8" stroke="#E5DCCB" strokeWidth="6" />
-                <polygon
-                  points="70,39 77,56 95,58 81,70 85,87 70,78 55,87 59,70 45,58 63,56"
-                  fill="#FFCA3A"
-                  stroke="#2D2A32"
-                  strokeWidth="5"
-                  strokeLinejoin="round"
-                />
-                <circle cx="150" cy="64" r="23" fill="#3A86FF" stroke="#2D2A32" strokeWidth="5" />
-                <rect x="48" y="116" width="44" height="44" rx="11" fill="#8AC926" stroke="#2D2A32" strokeWidth="5" />
+                {/* Left interlocking purple puzzle piece (with outward right tab) */}
                 <path
-                  d="M150 160 C150 160 126 144 126 129 C126 120 133 114 141 114 C146 114 149 117 150 121 C151 117 154 114 159 114 C167 114 174 120 174 129 C174 144 150 160 150 160 Z"
-                  fill="#FFD6DF"
-                  stroke="#FF4D6D"
-                  strokeWidth="5"
-                  strokeDasharray="7 5"
+                  d="M22 60 C22 49 31 40 42 40 L84 40 C95 40 104 49 104 60 L104 82 C118 79 130 88 130 102 C130 116 118 125 104 122 L104 144 C104 155 95 164 84 164 L42 164 C31 164 22 155 22 144 Z"
+                  fill="#9B5DE5"
+                  stroke="#2D2A32"
+                  strokeWidth="6"
                   strokeLinejoin="round"
                 />
+                {/* Right interlocking golden-yellow puzzle piece (clean gap & gentle tilt) */}
+                <g transform="translate(18 -6) rotate(7 148 102)">
+                  <path
+                    d="M110 60 C110 49 119 40 130 40 L166 40 C177 40 186 49 186 60 L186 144 C186 155 177 164 166 164 L130 164 C119 164 110 155 110 144 L110 122 C124 125 136 116 136 102 C136 88 124 79 110 82 Z"
+                    fill="#FFCA3A"
+                    stroke="#2D2A32"
+                    strokeWidth="6"
+                    strokeLinejoin="round"
+                  />
+                </g>
               </svg>
             </button>
           </div>

@@ -137,20 +137,6 @@ button:active {
   width: min(195px, 72%);
   height: auto;
   pointer-events: none;
-  animation: tileFloat 4s ease-in-out infinite;
-  will-change: transform;
-}
-
-.home-tile:nth-child(2) .home-tile-art {
-  animation-delay: 0.35s;
-}
-
-.home-tile:nth-child(3) .home-tile-art {
-  animation-delay: 0.7s;
-}
-
-.home-tile:nth-child(4) .home-tile-art {
-  animation-delay: 1.05s;
 }
 
 /* Global Home Button */
