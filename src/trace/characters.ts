@@ -341,7 +341,7 @@ export const NUMBER_CHARACTERS: readonly TraceCharacter[] = [
     deck: '123',
     strokes: [
       [
-        ...arc(0.5, 0.32, 0.2, 0.18, -90, -450, 18),
+        ...arc(0.5, 0.32, 0.2, 0.18, 90, -270, 18),
         ...arc(0.5, 0.68, 0.24, 0.18, -90, 270, 18),
       ],
     ],

@@ -51,6 +51,21 @@ export function ColoringMode() {
     wasCompleteRef.current = isSceneComplete(scene, fills);
   }, [scene, fills]);
 
+  useEffect(() => {
+    const clearActivePointer = (e: PointerEvent) => {
+      if (activePointerIdRef.current === e.pointerId) {
+        activePointerIdRef.current = null;
+        lastGlidedRegionRef.current = null;
+      }
+    };
+    window.addEventListener('pointerup', clearActivePointer);
+    window.addEventListener('pointercancel', clearActivePointer);
+    return () => {
+      window.removeEventListener('pointerup', clearActivePointer);
+      window.removeEventListener('pointercancel', clearActivePointer);
+    };
+  }, []);
+
   const spawnRipple = useCallback((clientX: number, clientY: number, color: string) => {
     const stage = stageRef.current;
     if (!stage) return;
@@ -113,6 +128,11 @@ export function ColoringMode() {
   const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     if (activePointerIdRef.current !== null) return;
     activePointerIdRef.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore synthetic PointerEvents without active browser pointer
+    }
     const regionId = findRegionIdFromElement(e.target as Element);
     lastGlidedRegionRef.current = regionId;
     if (regionId) {
@@ -137,6 +157,9 @@ export function ColoringMode() {
     if (activePointerIdRef.current !== e.pointerId) return;
     activePointerIdRef.current = null;
     lastGlidedRegionRef.current = null;
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    }
   };
 
   return (
@@ -205,6 +228,7 @@ export function ColoringMode() {
             onPointerMove={handleSvgPointerMove}
             onPointerUp={handleSvgPointerEnd}
             onPointerCancel={handleSvgPointerEnd}
+            onLostPointerCapture={handleSvgPointerEnd}
           >
             {scene.regions.map((region) =>
               renderSvgRegion(region, {

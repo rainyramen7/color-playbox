@@ -268,9 +268,9 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     viewBox: '0 0 600 480',
     celebrationAnim: 'bounce',
     regions: [
-      { id: 'plate-1', tag: 'polygon', attrs: { points: '176,178 210,122 240,178' } },
-      { id: 'plate-2', tag: 'polygon', attrs: { points: '234,198 274,142 302,198' } },
-      { id: 'plate-3', tag: 'polygon', attrs: { points: '296,222 338,166 362,226' } },
+      { id: 'plate-1', tag: 'polygon', attrs: { points: '248,220 278,154 308,220' } },
+      { id: 'plate-2', tag: 'polygon', attrs: { points: '306,226 340,162 368,236' } },
+      { id: 'plate-3', tag: 'polygon', attrs: { points: '362,250 400,196 416,274' } },
       {
         id: 'dino-body',
         tag: 'path',

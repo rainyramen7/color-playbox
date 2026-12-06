@@ -36,4 +36,10 @@ describe('PWA & iPad offline constraints', () => {
     expect(existsSync(resolve(root, 'public/icons/icon-192.png'))).toBe(true);
     expect(existsSync(resolve(root, 'public/icons/icon-512.png'))).toBe(true);
   });
+
+  it('keeps portrait coloring swatches at least 64px on 8-inch iPad viewports', () => {
+    const css = readFileSync(resolve(root, 'src/styles/global.css'), 'utf8');
+    expect(css).not.toMatch(/\.color-blob\s*\{[^}]*width:\s*56px/);
+    expect(css).not.toMatch(/\.coloring-dock\s*\{[^}]*56px/);
+  });
 });

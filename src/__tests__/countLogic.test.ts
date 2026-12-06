@@ -1,6 +1,6 @@
 import { createElement } from 'react';
 import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import {
   BALLOON_ROUND_SEQUENCE,
   createBalloonRound,
@@ -144,5 +144,19 @@ describe('CountMode UI', () => {
 
     // Item 0 should now be sorted (removed from unsorted items)
     expect(screen.getAllByTestId(/^sort-item-/)).toHaveLength(items.length - 1);
+  });
+
+  it('counts simultaneous multi-finger balloon pops without overwriting each other', () => {
+    render(createElement(CountMode));
+    const balloons = screen.getAllByTestId(/^balloon-/);
+    expect(balloons).toHaveLength(3);
+
+    // Pop two different balloons synchronously within one event tick
+    act(() => {
+      balloons[0].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));
+      balloons[1].dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 2 }));
+    });
+
+    expect(screen.getAllByTestId(/^balloon-/)).toHaveLength(1);
   });
 });

@@ -119,4 +119,15 @@ describe('direction-agnostic traceEngine', () => {
     expect(missRes.newlyFilledCount).toBe(0);
     expect(missRes.state.strokes[0].filled.filter(Boolean).length).toBe(filledBefore);
   });
+
+  it('joins number 8 loops seamlessly at the waist without bisecting the top loop', () => {
+    const char8 = NUMBER_CHARACTERS.find((c) => c.label === '8')!;
+    const pts = char8.strokes[0];
+    let maxStep = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const step = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      if (step > maxStep) maxStep = step;
+    }
+    expect(maxStep).toBeLessThan(0.12);
+  });
 });

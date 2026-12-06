@@ -97,4 +97,39 @@ describe('ColoringMode UI', () => {
       expect(el.getAttribute('fill')).toBe('#FFFFFF');
     }
   });
+
+  it('recovers cleanly when a drag ends outside the coloring svg', () => {
+    render(createElement(ColoringMode));
+    const svg = screen.getByTestId('coloring-svg');
+    const firstScene = COLORING_SCENES[0];
+    const r0 = svg.querySelector(`[data-region-id="${firstScene.regions[0].id}"]`) as SVGElement;
+    const r1 = svg.querySelector(`[data-region-id="${firstScene.regions[1].id}"]`) as SVGElement;
+
+    // Start dragging inside svg, then release outside svg on window
+    fireEvent.pointerDown(r0, { pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 5, clientY: 5 });
+
+    // Next tap on another region must still paint
+    fireEvent.pointerDown(r1, { pointerId: 2, clientX: 140, clientY: 140 });
+    expect(r1.getAttribute('fill')).toBe(TODDLER_PALETTE[0].hex);
+  });
+
+  it('keeps Cute Dinosaur plate-1 exposed outside dino-head so the scene is completable', () => {
+    const dino = COLORING_SCENES.find((s) => s.id === 'dinosaur')!;
+    const plate1 = dino.regions.find((r) => r.id === 'plate-1')!;
+    const head = dino.regions.find((r) => r.id === 'dino-head')!;
+    const cx = Number(head.attrs.cx);
+    const cy = Number(head.attrs.cy);
+    const rx = Number(head.attrs.rx);
+    const ry = Number(head.attrs.ry);
+    const points = String(plate1.attrs.points)
+      .trim()
+      .split(/\s+/)
+      .map((pair) => pair.split(',').map(Number));
+
+    const maxNormDist = Math.max(
+      ...points.map(([x, y]) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2),
+    );
+    expect(maxNormDist).toBeGreaterThan(1.05);
+  });
 });

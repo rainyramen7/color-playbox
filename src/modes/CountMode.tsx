@@ -82,12 +82,16 @@ export function CountMode() {
   // Pop & Count Balloons state
   const [balloonRoundIdx, setBalloonRoundIdx] = useState(0);
   const [balloonRound, setBalloonRound] = useState<BalloonRound>(() => createBalloonRound(0));
+  const balloonRoundRef = useRef(balloonRound);
+  balloonRoundRef.current = balloonRound;
   const [popBadges, setPopBadges] = useState<PopBadge[]>([]);
   const badgeIdRef = useRef(0);
 
   // Color Bucket Sort state
   const [sortRoundIdx, setSortRoundIdx] = useState(0);
   const [sortRound, setSortRound] = useState<SortRound>(() => createSortRound(0));
+  const sortRoundRef = useRef(sortRound);
+  sortRoundRef.current = sortRound;
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
   const [hintBucketId, setHintBucketId] = useState<string | null>(null);
@@ -109,7 +113,9 @@ export function CountMode() {
     clearNextTimer();
     setBalloonRoundIdx((prev) => {
       const next = prev + 1;
-      setBalloonRound(createBalloonRound(next));
+      const fresh = createBalloonRound(next);
+      balloonRoundRef.current = fresh;
+      setBalloonRound(fresh);
       setPopBadges([]);
       return next;
     });
@@ -122,7 +128,9 @@ export function CountMode() {
     setHintBucketId(null);
     setSortRoundIdx((prev) => {
       const next = prev + 1;
-      setSortRound(createSortRound(next));
+      const fresh = createSortRound(next);
+      sortRoundRef.current = fresh;
+      setSortRound(fresh);
       return next;
     });
   }, [clearNextTimer]);
@@ -151,10 +159,12 @@ export function CountMode() {
   };
 
   const handlePopBalloon = (balloonId: string) => {
-    const target = balloonRound.balloons.find((b) => b.id === balloonId);
-    const { round: nextRound, poppedNumber } = popBalloon(balloonRound, balloonId);
+    const currentRound = balloonRoundRef.current;
+    const target = currentRound.balloons.find((b) => b.id === balloonId);
+    const { round: nextRound, poppedNumber } = popBalloon(currentRound, balloonId);
     if (poppedNumber === null || !target) return;
 
+    balloonRoundRef.current = nextRound;
     setBalloonRound(nextRound);
     const id = ++badgeIdRef.current;
     setPopBadges((prev) => [
@@ -222,7 +232,8 @@ export function CountMode() {
     if (drag.moved) {
       const result = evaluateBucketDrop(item, { x: e.clientX, y: e.clientY }, getBucketRects(), 48);
       if (result.outcome === 'match' && result.bucketId) {
-        const applied = applySortMatch(sortRound, item.id, result.bucketId);
+        const applied = applySortMatch(sortRoundRef.current, item.id, result.bucketId);
+        sortRoundRef.current = applied.round;
         setSortRound(applied.round);
         setSelectedItemId(null);
       } else if (result.outcome === 'boing' && result.hintBucketId) {
@@ -236,11 +247,13 @@ export function CountMode() {
 
   const handleBucketClick = (bucketId: string) => {
     if (!selectedItemId) return;
-    const selected = sortRound.items.find((it) => it.id === selectedItemId && !it.sorted);
+    const currentRound = sortRoundRef.current;
+    const selected = currentRound.items.find((it) => it.id === selectedItemId && !it.sorted);
     if (!selected) return;
 
     if (selected.color.id === bucketId) {
-      const applied = applySortMatch(sortRound, selected.id, bucketId);
+      const applied = applySortMatch(currentRound, selected.id, bucketId);
+      sortRoundRef.current = applied.round;
       setSortRound(applied.round);
       setSelectedItemId(null);
     } else {
