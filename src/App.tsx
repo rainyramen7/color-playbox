@@ -124,22 +124,22 @@ export function App() {
             >
               <svg className="home-tile-art" viewBox="0 0 220 200" fill="none" aria-hidden="true">
                 {/* Wooden puzzle board preview with 3 snapped shapes + 1 glowing slot */}
-                <rect x="22" y="22" width="176" height="156" rx="28" fill="#FFFDF8" stroke="#E5DCCB" strokeWidth="6" />
+                <rect x="16" y="14" width="188" height="172" rx="30" fill="#FFFDF8" stroke="#E5DCCB" strokeWidth="6" />
                 <polygon
-                  points="74,44 84,68 110,70 90,86 96,112 74,98 52,112 58,86 38,70 64,68"
+                  points="70,39 77,56 95,58 81,70 85,87 70,78 55,87 59,70 45,58 63,56"
                   fill="#FFCA3A"
                   stroke="#2D2A32"
                   strokeWidth="5"
                   strokeLinejoin="round"
                 />
-                <circle cx="148" cy="78" r="28" fill="#3A86FF" stroke="#2D2A32" strokeWidth="5" />
-                <rect x="46" y="114" width="56" height="46" rx="12" fill="#8AC926" stroke="#2D2A32" strokeWidth="5" />
+                <circle cx="150" cy="64" r="23" fill="#3A86FF" stroke="#2D2A32" strokeWidth="5" />
+                <rect x="48" y="116" width="44" height="44" rx="11" fill="#8AC926" stroke="#2D2A32" strokeWidth="5" />
                 <path
-                  d="M148 162 C148 162 118 143 118 125 C118 114 127 107 136 107 C142 107 146 111 148 115 C150 111 154 107 160 107 C169 107 178 114 178 125 C178 143 148 162 148 162 Z"
+                  d="M150 160 C150 160 126 144 126 129 C126 120 133 114 141 114 C146 114 149 117 150 121 C151 117 154 114 159 114 C167 114 174 120 174 129 C174 144 150 160 150 160 Z"
                   fill="#FFD6DF"
                   stroke="#FF4D6D"
                   strokeWidth="5"
-                  strokeDasharray="8 6"
+                  strokeDasharray="7 5"
                   strokeLinejoin="round"
                 />
               </svg>
