@@ -415,8 +415,8 @@ export const PUZZLES: readonly PuzzleDef[] = [
       },
       {
         id: 'wheel-r',
-        label: 'Back Wheel',
-        color: colorById('purple'),
+        label: 'Turquoise Wheel',
+        color: colorById('emerald'),
         shape: {
           tag: 'circle',
           attrs: { cx: 422, cy: 354, r: 64 },

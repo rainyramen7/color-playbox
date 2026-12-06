@@ -86,9 +86,36 @@ const PuzzleBoardSvg = memo(function PuzzleBoardSvg({
         }),
       )}
 
-      {/* Unplaced recessed pastel slots */}
+      {/* Render slots & placed pieces in single natural paint order so inner cutouts stay visible on top of placed parent pieces */}
       {puzzle.pieces.map((piece) => {
-        if (placedSet.has(piece.id)) return null;
+        if (placedSet.has(piece.id)) {
+          const isFresh = justPlacedId === piece.id;
+          return (
+            <g
+              key={`placed-${piece.id}`}
+              data-placed-id={piece.id}
+              className={isFresh ? 'puzzle-piece-snapped' : undefined}
+            >
+              {renderShape(piece.shape, `filled-${piece.id}`, {
+                fill: piece.color.hex,
+                stroke: '#2D2A32',
+                strokeWidth: 9,
+                strokeLinecap: 'round',
+                strokeLinejoin: 'round',
+              })}
+              {piece.details?.map((detail, idx) =>
+                renderShape(detail, `filled-det-${piece.id}-${idx}`, {
+                  stroke: '#2D2A32',
+                  strokeWidth: 7,
+                  strokeLinecap: 'round',
+                  strokeLinejoin: 'round',
+                  pointerEvents: 'none',
+                }),
+              )}
+            </g>
+          );
+        }
+
         const isHinted = hintSlotId === piece.id;
         return (
           <g
@@ -107,36 +134,6 @@ const PuzzleBoardSvg = memo(function PuzzleBoardSvg({
               strokeLinecap: 'round',
               strokeLinejoin: 'round',
             })}
-          </g>
-        );
-      })}
-
-      {/* Placed vivid pieces (rendered in puzzle paint order so overlapping parts layer naturally) */}
-      {puzzle.pieces.map((piece) => {
-        if (!placedSet.has(piece.id)) return null;
-        const isFresh = justPlacedId === piece.id;
-        return (
-          <g
-            key={`placed-${piece.id}`}
-            data-placed-id={piece.id}
-            className={isFresh ? 'puzzle-piece-snapped' : undefined}
-          >
-            {renderShape(piece.shape, `filled-${piece.id}`, {
-              fill: piece.color.hex,
-              stroke: '#2D2A32',
-              strokeWidth: 9,
-              strokeLinecap: 'round',
-              strokeLinejoin: 'round',
-            })}
-            {piece.details?.map((detail, idx) =>
-              renderShape(detail, `filled-det-${piece.id}-${idx}`, {
-                stroke: '#2D2A32',
-                strokeWidth: 7,
-                strokeLinecap: 'round',
-                strokeLinejoin: 'round',
-                pointerEvents: 'none',
-              }),
-            )}
           </g>
         );
       })}

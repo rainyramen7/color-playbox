@@ -33,6 +33,10 @@ describe('Peg Puzzles catalog and logic', () => {
         expect(vbParts[2]).toBeGreaterThan(0);
         expect(vbParts[3]).toBeGreaterThan(0);
       }
+
+      // Every piece within a puzzle has a distinct color so toddlers never face identical twin pieces
+      const colors = new Set(puzzle.pieces.map((pc) => pc.color.id));
+      expect(colors.size, `duplicate piece color in ${puzzle.id}`).toBe(puzzle.pieces.length);
     }
   });
 
@@ -163,5 +167,27 @@ describe('PuzzleMode UI and Home Screen integration', () => {
 
     fireEvent.click(puzzleTile);
     expect(screen.getByTestId('puzzle-board')).toBeTruthy();
+  });
+
+  it('keeps inner unplaced slots painted on top of already-placed background pieces (e.g. Rocket window over body)', () => {
+    render(createElement(PuzzleMode));
+    const nextBtn = screen.getByRole('button', { name: 'Next puzzle' });
+    // Advance to index 3 (rocket-puzzle)
+    fireEvent.click(nextBtn);
+    fireEvent.click(nextBtn);
+    fireEvent.click(nextBtn);
+    const board = screen.getByTestId('puzzle-board');
+    expect(board.getAttribute('data-puzzle')).toBe('rocket-puzzle');
+
+    // Place Rocket Body first while Window is still unplaced
+    const bodyBtn = screen.getByTestId('tray-piece-body');
+    fireEvent.pointerDown(bodyBtn, { pointerId: 1, clientX: 500, clientY: 120 });
+    fireEvent.pointerUp(bodyBtn, { pointerId: 1, clientX: 500, clientY: 120 });
+    fireEvent.click(board.querySelector('[data-slot-id="body"]') as SVGElement);
+
+    const placedBody = board.querySelector('[data-placed-id="body"]')!;
+    const unplacedWindow = board.querySelector('[data-slot-id="window"]')!;
+    // In SVG paint order, unplacedWindow must follow placedBody in DOM order so it is visible on top
+    expect(placedBody.compareDocumentPosition(unplacedWindow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
