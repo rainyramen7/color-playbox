@@ -1,4 +1,6 @@
 import { createElement } from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { PUZZLES } from '../modes/puzzles/puzzles';
@@ -189,5 +191,40 @@ describe('PuzzleMode UI and Home Screen integration', () => {
     const unplacedWindow = board.querySelector('[data-slot-id="window"]')!;
     // In SVG paint order, unplacedWindow must follow placedBody in DOM order so it is visible on top
     expect(placedBody.compareDocumentPosition(unplacedWindow) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('uses a visible puzzleSlotHint animation instead of vanishing glowPulse', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../styles/global.css'), 'utf8');
+    expect(css).toMatch(/\.puzzle-slot--hint\s*\{[^}]*puzzleSlotHint/);
+    expect(css).toContain('@keyframes puzzleSlotHint');
+  });
+
+  it('ignores board slot clicks while a tray piece drag is active', () => {
+    render(createElement(PuzzleMode));
+    const p0 = PUZZLES[0].pieces[0];
+    const board = screen.getByTestId('puzzle-board');
+    const btn0 = screen.getByTestId(`tray-piece-${p0.id}`);
+
+    fireEvent.pointerDown(btn0, { pointerId: 1, clientX: 500, clientY: 120 });
+    fireEvent.click(board.querySelector(`[data-slot-id="${p0.id}"]`) as SVGElement);
+
+    // Piece must still remain unplaced while pointer 1 holds the drag
+    expect(board.querySelector(`[data-placed-id="${p0.id}"]`)).toBeNull();
+    expect(screen.getByTestId(`tray-piece-${p0.id}`)).toBeTruthy();
+    fireEvent.pointerUp(btn0, { pointerId: 1, clientX: 500, clientY: 120 });
+  });
+
+  it('clears stale inline drag transform when Reset is tapped mid-drag', () => {
+    render(createElement(PuzzleMode));
+    const p0 = PUZZLES[0].pieces[0];
+    const btn0 = screen.getByTestId(`tray-piece-${p0.id}`);
+
+    fireEvent.pointerDown(btn0, { pointerId: 1, clientX: 500, clientY: 120 });
+    fireEvent.pointerMove(btn0, { pointerId: 1, clientX: 580, clientY: 160 });
+    expect(btn0.style.transform).toContain('translate3d(80px, 40px, 0)');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset puzzle' }));
+    const resetBtn0 = screen.getByTestId(`tray-piece-${p0.id}`);
+    expect(resetBtn0.style.transform).toBe('');
   });
 });

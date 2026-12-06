@@ -792,8 +792,22 @@ button:active {
 }
 
 .puzzle-slot--hint {
-  animation: glowPulse 0.55s ease-in-out 2;
-  will-change: opacity;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: puzzleSlotHint 0.55s ease-in-out 2;
+  will-change: transform, opacity;
+}
+
+@keyframes puzzleSlotHint {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.62;
+    transform: scale(1.06);
+  }
 }
 
 .puzzle-piece-snapped {

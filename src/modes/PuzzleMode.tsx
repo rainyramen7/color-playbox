@@ -242,7 +242,7 @@ export function PuzzleMode() {
         } else if (result.outcome === 'boing' && result.hintSlotId) {
           triggerSlotHint(result.hintSlotId);
         }
-      } else {
+      } else if (!puzzleStateRef.current.placedIds.includes(drag.pieceId)) {
         setSelectedPieceId(drag.pieceId);
       }
     },
@@ -268,6 +268,10 @@ export function PuzzleMode() {
   const loadPuzzle = useCallback(
     (nextIndex: number) => {
       clearTimers();
+      if (activeDragRef.current) {
+        const draggedEl = trayElsRef.current[activeDragRef.current.pieceId];
+        if (draggedEl) draggedEl.style.transform = '';
+      }
       activeDragRef.current = null;
       slotElsRef.current = {};
       setDraggingPieceId(null);
@@ -343,7 +347,7 @@ export function PuzzleMode() {
 
   const handleSlotClick = useCallback(
     (slotId: string) => {
-      if (!selectedPieceId) return;
+      if (activeDragRef.current !== null || !selectedPieceId) return;
       if (selectedPieceId === slotId) {
         commitPlacePiece(slotId);
       } else {
