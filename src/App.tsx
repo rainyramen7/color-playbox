@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { HomeButton } from './components/HomeButton';
 import { TraceMode } from './modes/TraceMode';
+import { ColoringMode } from './modes/ColoringMode';
 
 export type AppMode = 'home' | 'trace' | 'coloring' | 'count';
 
@@ -117,7 +118,7 @@ export function App() {
       )}
 
       {mode === 'trace' && <TraceMode />}
-      {mode === 'coloring' && <div className="mode-shell" data-testid="coloring-placeholder" />}
+      {mode === 'coloring' && <ColoringMode />}
       {mode === 'count' && <div className="mode-shell" data-testid="count-placeholder" />}
     </div>
   );
