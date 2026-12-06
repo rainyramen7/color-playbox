@@ -1,7 +1,16 @@
-import { createElement, useCallback, useEffect, useRef, useState } from 'react';
+import {
+  createElement,
+  forwardRef,
+  memo,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
 import { TODDLER_PALETTE } from '../palette';
-import { COLORING_SCENES, type ColoringRegion } from './coloring/scenes';
+import { COLORING_SCENES, type ColoringRegion, type ColoringScene } from './coloring/scenes';
 import {
   RAINBOW_SWATCH_ID,
   applyRegionFill,
@@ -18,10 +27,56 @@ interface SplashRipple {
   color: string;
 }
 
-function renderSvgRegion(
-  region: ColoringRegion,
-  extraProps: Record<string, unknown>,
-) {
+interface RippleLayerHandle {
+  spawn: (x: number, y: number, color: string) => void;
+  clear: () => void;
+}
+
+const RippleLayer = forwardRef<RippleLayerHandle>(function RippleLayer(_, ref) {
+  const [ripples, setRipples] = useState<SplashRipple[]>([]);
+  const rippleIdRef = useRef(0);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      spawn(x: number, y: number, color: string) {
+        const id = ++rippleIdRef.current;
+        setRipples((prev) => [...prev.slice(-5), { id, x, y, color }]);
+      },
+      clear() {
+        setRipples([]);
+      },
+    }),
+    [],
+  );
+
+  return (
+    <>
+      {ripples.map((r) => (
+        <span
+          key={r.id}
+          style={{
+            position: 'absolute',
+            left: r.x,
+            top: r.y,
+            width: 48,
+            height: 48,
+            borderRadius: '50%',
+            background: r.color,
+            pointerEvents: 'none',
+            animation: 'paintRipple 0.42s ease-out forwards',
+            willChange: 'transform, opacity',
+          }}
+          onAnimationEnd={() => {
+            setRipples((prev) => prev.filter((item) => item.id !== r.id));
+          }}
+        />
+      ))}
+    </>
+  );
+});
+
+function renderSvgRegion(region: ColoringRegion, extraProps: Record<string, unknown>) {
   return createElement(region.tag, {
     key: region.id,
     ...region.attrs,
@@ -29,22 +84,122 @@ function renderSvgRegion(
   });
 }
 
+const ColoringSceneSvg = memo(function ColoringSceneSvg({
+  scene,
+  fills,
+  celebrating,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
+  onLostPointerCapture,
+}: {
+  scene: ColoringScene;
+  fills: FillMap;
+  celebrating: boolean;
+  onPointerDown: (e: React.PointerEvent<SVGSVGElement>) => void;
+  onPointerMove: (e: React.PointerEvent<SVGSVGElement>) => void;
+  onPointerUp: (e: React.PointerEvent<SVGSVGElement>) => void;
+  onPointerCancel: (e: React.PointerEvent<SVGSVGElement>) => void;
+  onLostPointerCapture: (e: React.PointerEvent<SVGSVGElement>) => void;
+}) {
+  return (
+    <svg
+      data-testid="coloring-svg"
+      data-scene={scene.id}
+      viewBox={scene.viewBox}
+      className={`coloring-svg${celebrating ? ` coloring-svg--${scene.celebrationAnim}` : ''}`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      onLostPointerCapture={onLostPointerCapture}
+    >
+      {scene.regions.map((region) =>
+        renderSvgRegion(region, {
+          'data-region-id': region.id,
+          fill: fills[region.id] ?? '#FFFFFF',
+          stroke: '#2D2A32',
+          strokeWidth: 9,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+      )}
+      {scene.decorations?.map((dec) =>
+        renderSvgRegion(dec, {
+          stroke: '#2D2A32',
+          strokeWidth: 7,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          pointerEvents: 'none',
+        }),
+      )}
+    </svg>
+  );
+});
+
+const ColorDock = memo(function ColorDock({
+  selectedSwatchId,
+  onSelect,
+}: {
+  selectedSwatchId: string;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div className="coloring-dock" role="group" aria-label="Color palette">
+      {TODDLER_PALETTE.map((swatch) => (
+        <button
+          key={swatch.id}
+          type="button"
+          aria-label={swatch.name}
+          className={`color-blob${selectedSwatchId === swatch.id ? ' color-blob--active' : ''}`}
+          style={{ backgroundColor: swatch.hex }}
+          onClick={() => onSelect(swatch.id)}
+        />
+      ))}
+      <button
+        type="button"
+        aria-label="Rainbow Magic"
+        className={`color-blob color-blob--rainbow${
+          selectedSwatchId === RAINBOW_SWATCH_ID ? ' color-blob--active' : ''
+        }`}
+        onClick={() => onSelect(RAINBOW_SWATCH_ID)}
+      >
+        <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+          <polygon
+            points="16,3 19,12 29,13 21,19 24,29 16,23 8,29 11,19 3,13 13,12"
+            fill="#FFFFFF"
+          />
+        </svg>
+      </button>
+    </div>
+  );
+});
+
+function findRegionIdFromElement(el: Element | null): string | null {
+  if (!el) return null;
+  const direct = el.getAttribute?.('data-region-id');
+  if (direct) return direct;
+  return el.closest?.('[data-region-id]')?.getAttribute('data-region-id') ?? null;
+}
+
 export function ColoringMode() {
   const [sceneIndex, setSceneIndex] = useState(0);
   const [selectedSwatchId, setSelectedSwatchId] = useState<string>(TODDLER_PALETTE[0].id);
   const [fills, setFills] = useState<FillMap>(() => createFillMap());
   const [celebrating, setCelebrating] = useState(false);
-  const [ripples, setRipples] = useState<SplashRipple[]>([]);
 
   const scene = COLORING_SCENES[sceneIndex % COLORING_SCENES.length];
 
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const stageRectRef = useRef<DOMRect | null>(null);
+  const rippleLayerRef = useRef<RippleLayerHandle | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
   const lastGlidedRegionRef = useRef<string | null>(null);
+  const lastMovePosRef = useRef<{ x: number; y: number } | null>(null);
   const lastRainbowHexRef = useRef<string | undefined>(undefined);
   const fillsRef = useRef(fills);
   fillsRef.current = fills;
-  const rippleIdRef = useRef(0);
   const wasCompleteRef = useRef(false);
 
   useEffect(() => {
@@ -52,10 +207,26 @@ export function ColoringMode() {
   }, [scene, fills]);
 
   useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const updateRect = () => {
+      stageRectRef.current = stage.getBoundingClientRect();
+    };
+    updateRect();
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(updateRect);
+      observer.observe(stage);
+    }
+    return () => observer?.disconnect();
+  }, []);
+
+  useEffect(() => {
     const clearActivePointer = (e: PointerEvent) => {
       if (activePointerIdRef.current === e.pointerId) {
         activePointerIdRef.current = null;
         lastGlidedRegionRef.current = null;
+        lastMovePosRef.current = null;
       }
     };
     window.addEventListener('pointerup', clearActivePointer);
@@ -64,19 +235,6 @@ export function ColoringMode() {
       window.removeEventListener('pointerup', clearActivePointer);
       window.removeEventListener('pointercancel', clearActivePointer);
     };
-  }, []);
-
-  const spawnRipple = useCallback((clientX: number, clientY: number, color: string) => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const rect = stage.getBoundingClientRect();
-    const id = ++rippleIdRef.current;
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
-    setRipples((prev) => [...prev.slice(-6), { id, x, y, color }]);
-    window.setTimeout(() => {
-      setRipples((prev) => prev.filter((r) => r.id !== id));
-    }, 450);
   }, []);
 
   const paintRegion = useCallback(
@@ -91,7 +249,11 @@ export function ColoringMode() {
       const nextFills = applyRegionFill(prevFills, regionId, hex);
       fillsRef.current = nextFills;
       setFills(nextFills);
-      spawnRipple(clientX, clientY, hex);
+
+      const rect = stageRectRef.current ?? stageRef.current?.getBoundingClientRect() ?? null;
+      if (rect) {
+        rippleLayerRef.current?.spawn(clientX - rect.left, clientY - rect.top, hex);
+      }
 
       const nowComplete = isSceneComplete(scene, nextFills);
       if (nowComplete && !wasCompleteRef.current) {
@@ -99,13 +261,15 @@ export function ColoringMode() {
         setCelebrating(true);
       }
     },
-    [scene, selectedSwatchId, spawnRipple],
+    [scene, selectedSwatchId],
   );
 
   const switchScene = (delta: number) => {
     activePointerIdRef.current = null;
     lastGlidedRegionRef.current = null;
+    lastMovePosRef.current = null;
     wasCompleteRef.current = false;
+    rippleLayerRef.current?.clear();
     setCelebrating(false);
     setFills(createFillMap());
     setSceneIndex((prev) => (prev + delta + COLORING_SCENES.length) % COLORING_SCENES.length);
@@ -114,53 +278,64 @@ export function ColoringMode() {
   const resetPicture = () => {
     activePointerIdRef.current = null;
     lastGlidedRegionRef.current = null;
+    lastMovePosRef.current = null;
     wasCompleteRef.current = false;
+    rippleLayerRef.current?.clear();
     setCelebrating(false);
     setFills(createFillMap());
   };
 
-  const findRegionIdFromElement = (el: Element | null): string | null => {
-    if (!el) return null;
-    const regionEl = el.closest?.('[data-region-id]') ?? (el.getAttribute?.('data-region-id') ? el : null);
-    return regionEl?.getAttribute('data-region-id') ?? null;
-  };
-
-  const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (activePointerIdRef.current !== null) return;
-    activePointerIdRef.current = e.pointerId;
-    try {
-      e.currentTarget.setPointerCapture?.(e.pointerId);
-    } catch {
-      // Ignore synthetic PointerEvents without active browser pointer
-    }
-    const regionId = findRegionIdFromElement(e.target as Element);
-    lastGlidedRegionRef.current = regionId;
-    if (regionId) {
-      paintRegion(regionId, e.clientX, e.clientY);
-    }
-  };
-
-  const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (activePointerIdRef.current !== e.pointerId) return;
-    if (typeof document.elementFromPoint !== 'function') return;
-    const hitEl = document.elementFromPoint(e.clientX, e.clientY);
-    const regionId = findRegionIdFromElement(hitEl);
-    if (regionId && regionId !== lastGlidedRegionRef.current) {
+  const handleSvgPointerDown = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      if (activePointerIdRef.current !== null) return;
+      activePointerIdRef.current = e.pointerId;
+      lastMovePosRef.current = { x: e.clientX, y: e.clientY };
+      if (stageRef.current) {
+        stageRectRef.current = stageRef.current.getBoundingClientRect();
+      }
+      try {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+      } catch {
+        // Ignore synthetic PointerEvents without active browser pointer
+      }
+      const regionId = findRegionIdFromElement(e.target as Element);
       lastGlidedRegionRef.current = regionId;
-      paintRegion(regionId, e.clientX, e.clientY);
-    } else if (!regionId) {
-      lastGlidedRegionRef.current = null;
-    }
-  };
+      if (regionId) {
+        paintRegion(regionId, e.clientX, e.clientY);
+      }
+    },
+    [paintRegion],
+  );
 
-  const handleSvgPointerEnd = (e: React.PointerEvent<SVGSVGElement>) => {
+  const handleSvgPointerMove = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      if (activePointerIdRef.current !== e.pointerId) return;
+      const last = lastMovePosRef.current;
+      if (last && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 4) return;
+      lastMovePosRef.current = { x: e.clientX, y: e.clientY };
+
+      if (typeof document.elementFromPoint !== 'function') return;
+      const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+      const regionId = findRegionIdFromElement(hitEl);
+      if (regionId && regionId !== lastGlidedRegionRef.current) {
+        lastGlidedRegionRef.current = regionId;
+        paintRegion(regionId, e.clientX, e.clientY);
+      } else if (!regionId) {
+        lastGlidedRegionRef.current = null;
+      }
+    },
+    [paintRegion],
+  );
+
+  const handleSvgPointerEnd = useCallback((e: React.PointerEvent<SVGSVGElement>) => {
     if (activePointerIdRef.current !== e.pointerId) return;
     activePointerIdRef.current = null;
     lastGlidedRegionRef.current = null;
+    lastMovePosRef.current = null;
     if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
       e.currentTarget.releasePointerCapture?.(e.pointerId);
     }
-  };
+  }, []);
 
   return (
     <section className="mode-shell" aria-label="Coloring Pictures">
@@ -218,85 +393,26 @@ export function ColoringMode() {
       </div>
 
       <div className="coloring-body">
-        <div ref={stageRef} className="coloring-stage">
-          <svg
-            data-testid="coloring-svg"
-            data-scene={scene.id}
-            viewBox={scene.viewBox}
-            className={`coloring-svg${celebrating ? ` coloring-svg--${scene.celebrationAnim}` : ''}`}
+        <div
+          ref={stageRef}
+          className={`coloring-stage${
+            celebrating && scene.celebrationAnim === 'shimmer' ? ' coloring-stage--shimmer' : ''
+          }`}
+        >
+          <ColoringSceneSvg
+            scene={scene}
+            fills={fills}
+            celebrating={celebrating}
             onPointerDown={handleSvgPointerDown}
             onPointerMove={handleSvgPointerMove}
             onPointerUp={handleSvgPointerEnd}
             onPointerCancel={handleSvgPointerEnd}
             onLostPointerCapture={handleSvgPointerEnd}
-          >
-            {scene.regions.map((region) =>
-              renderSvgRegion(region, {
-                'data-region-id': region.id,
-                fill: fills[region.id] ?? '#FFFFFF',
-                stroke: '#2D2A32',
-                strokeWidth: 9,
-                strokeLinecap: 'round',
-                strokeLinejoin: 'round',
-                style: { cursor: 'pointer', transition: 'fill 0.16s ease' },
-              }),
-            )}
-            {scene.decorations?.map((dec) =>
-              renderSvgRegion(dec, {
-                stroke: '#2D2A32',
-                strokeWidth: 7,
-                strokeLinecap: 'round',
-                strokeLinejoin: 'round',
-                pointerEvents: 'none',
-              }),
-            )}
-          </svg>
-
-          {ripples.map((r) => (
-            <span
-              key={r.id}
-              style={{
-                position: 'absolute',
-                left: r.x,
-                top: r.y,
-                width: 48,
-                height: 48,
-                borderRadius: '50%',
-                background: r.color,
-                pointerEvents: 'none',
-                animation: 'paintRipple 0.42s ease-out forwards',
-              }}
-            />
-          ))}
+          />
+          <RippleLayer ref={rippleLayerRef} />
         </div>
 
-        <div className="coloring-dock" role="group" aria-label="Color palette">
-          {TODDLER_PALETTE.map((swatch) => (
-            <button
-              key={swatch.id}
-              type="button"
-              aria-label={swatch.name}
-              className={`color-blob${selectedSwatchId === swatch.id ? ' color-blob--active' : ''}`}
-              style={{ backgroundColor: swatch.hex }}
-              onClick={() => setSelectedSwatchId(swatch.id)}
-            />
-          ))}
-          <button
-            type="button"
-            aria-label="Rainbow Magic"
-            className={`color-blob color-blob--rainbow${
-              selectedSwatchId === RAINBOW_SWATCH_ID ? ' color-blob--active' : ''
-            }`}
-            onClick={() => setSelectedSwatchId(RAINBOW_SWATCH_ID)}
-          >
-            <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-              <polygon
-                points="16,3 19,12 29,13 21,19 24,29 16,23 8,29 11,19 3,13 13,12"
-                fill="#FFFFFF"
-              />
-            </svg>
-          </button>
-        </div>
+        <ColorDock selectedSwatchId={selectedSwatchId} onSelect={setSelectedSwatchId} />
       </div>
 
       <CelebrationOverlay active={celebrating} />

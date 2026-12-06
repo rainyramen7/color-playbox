@@ -2,4 +2,5 @@ node_modules
 dist
 .superpowers
 *.log
+*.tsbuildinfo
 .DS_Store

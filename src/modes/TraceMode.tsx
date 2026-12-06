@@ -3,9 +3,10 @@ import { CelebrationOverlay } from '../components/CelebrationOverlay';
 import { pickNextBrightColor, TODDLER_PALETTE, type ColorSwatch } from '../palette';
 import { getCharactersForDeck, type Point, type TraceDeck } from '../trace/characters';
 import {
-  applyTracePoint,
+  applyTracePoints,
   createTraceState,
   getActiveGuideStrokeIndex,
+  getGuideDotPosition,
   type TraceState,
 } from '../trace/traceEngine';
 
@@ -16,15 +17,15 @@ interface SparkleParticle {
   vy: number;
   radius: number;
   color: string;
-  life: number;
-  maxLife: number;
+  lifeSec: number;
+  maxLifeSec: number;
 }
 
 interface RippleEffect {
   x: number;
   y: number;
-  life: number;
-  maxLife: number;
+  lifeSec: number;
+  maxLifeSec: number;
   color: string;
 }
 
@@ -35,11 +36,19 @@ function getBoardTransform(width: number, height: number) {
   return { size, offsetX, offsetY };
 }
 
-function drawPolyline(ctx: CanvasRenderingContext2D, pts: readonly Point[], size: number, ox: number, oy: number) {
-  if (pts.length === 0) return;
+function drawPolylineRange(
+  ctx: CanvasRenderingContext2D,
+  pts: readonly Point[],
+  startIdx: number,
+  endIdx: number,
+  size: number,
+  ox: number,
+  oy: number,
+) {
+  if (endIdx < startIdx || pts.length === 0) return;
   ctx.beginPath();
-  ctx.moveTo(ox + pts[0].x * size, oy + pts[0].y * size);
-  for (let i = 1; i < pts.length; i++) {
+  ctx.moveTo(ox + pts[startIdx].x * size, oy + pts[startIdx].y * size);
+  for (let i = startIdx + 1; i <= endIdx; i++) {
     ctx.lineTo(ox + pts[i].x * size, oy + pts[i].y * size);
   }
   ctx.stroke();
@@ -59,15 +68,26 @@ export function TraceMode() {
 
   const swatchRef = useRef(swatch);
   swatchRef.current = swatch;
+  const swatchAlphaRef = useRef({ ring: `${swatch.hex}33`, glow: `${swatch.hex}44` });
+  swatchAlphaRef.current = { ring: `${swatch.hex}33`, glow: `${swatch.hex}44` };
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRectRef = useRef<DOMRect | null>(null);
   const activePointerIdRef = useRef<number | null>(null);
   const lastNormPosRef = useRef<Point | null>(null);
   const sparklesRef = useRef<SparkleParticle[]>([]);
   const ripplesRef = useRef<RippleEffect[]>([]);
   const completeTimestampRef = useRef<number | null>(null);
   const autoAdvanceTimerRef = useRef<number | null>(null);
+
+  // Offscreen static track & painted stroke caches for silky 60/120fps compositing
+  const trackCacheRef = useRef<HTMLCanvasElement | null>(null);
+  const paintCacheRef = useRef<HTMLCanvasElement | null>(null);
+  const trackDirtyRef = useRef(true);
+  const paintDirtyRef = useRef(true);
+  const lastGuideStrokeIdxRef = useRef(0);
+  const guideStartTimeRef = useRef(performance.now());
+  const wakeLoopRef = useRef<(() => void) | null>(null);
 
   const clearAutoAdvance = useCallback(() => {
     if (autoAdvanceTimerRef.current !== null) {
@@ -84,14 +104,24 @@ export function TraceMode() {
       sparklesRef.current = [];
       ripplesRef.current = [];
       completeTimestampRef.current = null;
+      lastGuideStrokeIdxRef.current = 0;
+      guideStartTimeRef.current = performance.now();
+      trackDirtyRef.current = true;
+      paintDirtyRef.current = true;
 
       const list = getCharactersForDeck(nextDeck);
       const wrapped = ((nextIndex % list.length) + list.length) % list.length;
       const nextChar = list[wrapped];
+      const nextState = createTraceState(nextChar);
+      traceStateRef.current = nextState;
       setDeck(nextDeck);
       setCharIndex(wrapped);
       setSwatch((prev) => pickNextBrightColor(prev.hex));
-      setTraceState(createTraceState(nextChar));
+      setTraceState(nextState);
+      if (canvasRef.current) {
+        canvasRef.current.dataset.filled = '0';
+      }
+      wakeLoopRef.current?.();
     },
     [clearAutoAdvance],
   );
@@ -117,6 +147,7 @@ export function TraceMode() {
         completeTimestampRef.current = performance.now();
       }
       scheduleAutoAdvance();
+      wakeLoopRef.current?.();
     } else {
       completeTimestampRef.current = null;
       clearAutoAdvance();
@@ -124,150 +155,237 @@ export function TraceMode() {
     return clearAutoAdvance;
   }, [traceState.complete, scheduleAutoAdvance, clearAutoAdvance]);
 
-  // High-DPI canvas sizing + 60fps animation loop
+  // High-DPI canvas sizing (capped at 2x DPR) + cached-layer animation loop
   useEffect(() => {
     const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    if (typeof document !== 'undefined') {
+      if (!trackCacheRef.current) trackCacheRef.current = document.createElement('canvas');
+      if (!paintCacheRef.current) paintCacheRef.current = document.createElement('canvas');
+    }
+
+    let cssWidth = 1;
+    let cssHeight = 1;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const resize = () => {
-      const rect = container.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      const w = Math.max(1, Math.floor(rect.width));
-      const h = Math.max(1, Math.floor(rect.height));
-      canvas.width = Math.floor(w * dpr);
-      canvas.height = Math.floor(h * dpr);
+      const rect = canvas.getBoundingClientRect();
+      canvasRectRef.current = rect;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      cssWidth = Math.max(1, Math.floor(rect.width));
+      cssHeight = Math.max(1, Math.floor(rect.height));
+      const wPx = Math.floor(cssWidth * dpr);
+      const hPx = Math.floor(cssHeight * dpr);
+
+      if (canvas.width !== wPx || canvas.height !== hPx) {
+        canvas.width = wPx;
+        canvas.height = hPx;
+        if (trackCacheRef.current) {
+          trackCacheRef.current.width = wPx;
+          trackCacheRef.current.height = hPx;
+        }
+        if (paintCacheRef.current) {
+          paintCacheRef.current.width = wPx;
+          paintCacheRef.current.height = hPx;
+        }
+        trackDirtyRef.current = true;
+        paintDirtyRef.current = true;
+        wakeLoopRef.current?.();
+      }
     };
 
     resize();
     let observer: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(resize);
-      observer.observe(container);
+      observer.observe(canvas);
     }
 
+    const rebuildTrackCache = (
+      state: TraceState,
+      size: number,
+      ox: number,
+      oy: number,
+      trackWidth: number,
+    ) => {
+      const cache = trackCacheRef.current;
+      const tCtx = cache?.getContext('2d');
+      if (!cache || !tCtx) return;
+
+      tCtx.save();
+      tCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      tCtx.clearRect(0, 0, cssWidth, cssHeight);
+      tCtx.lineCap = 'round';
+      tCtx.lineJoin = 'round';
+
+      for (const stroke of state.strokes) {
+        tCtx.strokeStyle = '#E5DCCB';
+        tCtx.lineWidth = trackWidth + 10;
+        drawPolylineRange(tCtx, stroke.checkpoints, 0, stroke.checkpoints.length - 1, size, ox, oy);
+      }
+
+      for (const stroke of state.strokes) {
+        tCtx.strokeStyle = '#F7F1E5';
+        tCtx.lineWidth = trackWidth;
+        drawPolylineRange(tCtx, stroke.checkpoints, 0, stroke.checkpoints.length - 1, size, ox, oy);
+      }
+
+      tCtx.setLineDash([10, 14]);
+      tCtx.strokeStyle = '#D9CEBA';
+      tCtx.lineWidth = 4;
+      for (const stroke of state.strokes) {
+        if (!stroke.complete) {
+          drawPolylineRange(tCtx, stroke.checkpoints, 0, stroke.checkpoints.length - 1, size, ox, oy);
+        }
+      }
+      tCtx.restore();
+      trackDirtyRef.current = false;
+    };
+
+    const rebuildPaintCache = (
+      state: TraceState,
+      hex: string,
+      size: number,
+      ox: number,
+      oy: number,
+      trackWidth: number,
+    ) => {
+      const cache = paintCacheRef.current;
+      const pCtx = cache?.getContext('2d');
+      if (!cache || !pCtx) return;
+
+      pCtx.save();
+      pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      pCtx.clearRect(0, 0, cssWidth, cssHeight);
+      pCtx.lineCap = 'round';
+      pCtx.lineJoin = 'round';
+      pCtx.strokeStyle = hex;
+      pCtx.fillStyle = hex;
+      const paintWidth = trackWidth * 0.86;
+
+      for (const stroke of state.strokes) {
+        if (stroke.complete) {
+          pCtx.lineWidth = paintWidth;
+          drawPolylineRange(pCtx, stroke.checkpoints, 0, stroke.checkpoints.length - 1, size, ox, oy);
+          pCtx.save();
+          pCtx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+          pCtx.lineWidth = paintWidth * 0.24;
+          drawPolylineRange(
+            pCtx,
+            stroke.checkpoints,
+            0,
+            stroke.checkpoints.length - 1,
+            size,
+            ox,
+            oy - paintWidth * 0.14,
+          );
+          pCtx.restore();
+          pCtx.strokeStyle = hex;
+          continue;
+        }
+
+        let runStart = -1;
+        for (let i = 0; i <= stroke.filled.length; i++) {
+          const isFilled = i < stroke.filled.length && stroke.filled[i];
+          if (isFilled && runStart === -1) {
+            runStart = i;
+          } else if (!isFilled && runStart !== -1) {
+            const runEnd = i - 1;
+            if (runStart === runEnd) {
+              const p = stroke.checkpoints[runStart];
+              pCtx.beginPath();
+              pCtx.arc(ox + p.x * size, oy + p.y * size, paintWidth / 2, 0, Math.PI * 2);
+              pCtx.fill();
+            } else {
+              pCtx.lineWidth = paintWidth;
+              drawPolylineRange(pCtx, stroke.checkpoints, runStart, runEnd, size, ox, oy);
+            }
+            runStart = -1;
+          }
+        }
+      }
+
+      pCtx.restore();
+      paintDirtyRef.current = false;
+    };
+
     let rafId = 0;
+    let lastNow = performance.now();
+    let mounted = true;
+
     const render = (now: number) => {
-      const ctx = canvas.getContext('2d');
+      rafId = 0;
+      if (!mounted) return;
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+      lastNow = now;
+
+      const state = traceStateRef.current;
+      const activeColor = swatchRef.current;
+      const alphaColors = swatchAlphaRef.current;
+      const { size, offsetX, offsetY } = getBoardTransform(cssWidth, cssHeight);
+      const trackWidth = Math.max(44, Math.min(76, size * 0.145));
+
       if (ctx) {
-        const dpr = window.devicePixelRatio || 1;
-        const width = canvas.width / dpr;
-        const height = canvas.height / dpr;
+        if (trackDirtyRef.current) {
+          rebuildTrackCache(state, size, offsetX, offsetY, trackWidth);
+        }
+        if (paintDirtyRef.current) {
+          rebuildPaintCache(state, activeColor.hex, size, offsetX, offsetY, trackWidth);
+        }
 
         ctx.save();
-        ctx.scale(dpr, dpr);
-        ctx.clearRect(0, 0, width, height);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cssWidth, cssHeight);
 
-        const state = traceStateRef.current;
-        const activeColor = swatchRef.current;
-        const { size, offsetX, offsetY } = getBoardTransform(width, height);
-        const trackWidth = Math.max(44, Math.min(76, size * 0.145));
-
-        // Subtle celebratory bounce on completion
+        let bounceActive = false;
         if (state.complete && completeTimestampRef.current !== null) {
           const elapsed = (now - completeTimestampRef.current) / 1000;
-          const scale = 1 + Math.sin(elapsed * 6) * 0.045 * Math.exp(-elapsed * 0.6);
-          ctx.translate(width / 2, height / 2);
-          ctx.scale(scale, scale);
-          ctx.translate(-width / 2, -height / 2);
-        }
-
-        // 1. Recessed groove outer border + light inner track
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-
-        for (const stroke of state.strokes) {
-          ctx.strokeStyle = '#E5DCCB';
-          ctx.lineWidth = trackWidth + 10;
-          drawPolyline(ctx, stroke.checkpoints, size, offsetX, offsetY);
-        }
-
-        for (const stroke of state.strokes) {
-          ctx.strokeStyle = '#F7F1E5';
-          ctx.lineWidth = trackWidth;
-          drawPolyline(ctx, stroke.checkpoints, size, offsetX, offsetY);
-        }
-
-        // Subtle friendly dashed guide center line for unfilled strokes
-        ctx.save();
-        ctx.setLineDash([10, 14]);
-        ctx.strokeStyle = '#D9CEBA';
-        ctx.lineWidth = 4;
-        for (const stroke of state.strokes) {
-          if (!stroke.complete) {
-            drawPolyline(ctx, stroke.checkpoints, size, offsetX, offsetY);
-          }
-        }
-        ctx.restore();
-
-        // 2. Painted bright color segments
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.strokeStyle = activeColor.hex;
-        ctx.fillStyle = activeColor.hex;
-        const paintWidth = trackWidth * 0.86;
-
-        for (const stroke of state.strokes) {
-          if (stroke.complete) {
-            ctx.lineWidth = paintWidth;
-            drawPolyline(ctx, stroke.checkpoints, size, offsetX, offsetY);
-            // Soft glossy highlight along completed stroke
-            ctx.save();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-            ctx.lineWidth = paintWidth * 0.24;
-            drawPolyline(ctx, stroke.checkpoints, size, offsetX, offsetY - paintWidth * 0.14);
-            ctx.restore();
-            ctx.strokeStyle = activeColor.hex;
-            continue;
-          }
-
-          let runStart = -1;
-          for (let i = 0; i <= stroke.filled.length; i++) {
-            const isFilled = i < stroke.filled.length && stroke.filled[i];
-            if (isFilled && runStart === -1) {
-              runStart = i;
-            } else if (!isFilled && runStart !== -1) {
-              const runEnd = i - 1;
-              if (runStart === runEnd) {
-                const p = stroke.checkpoints[runStart];
-                ctx.beginPath();
-                ctx.arc(offsetX + p.x * size, offsetY + p.y * size, paintWidth / 2, 0, Math.PI * 2);
-                ctx.fill();
-              } else {
-                ctx.lineWidth = paintWidth;
-                drawPolyline(ctx, stroke.checkpoints.slice(runStart, runEnd + 1), size, offsetX, offsetY);
-              }
-              runStart = -1;
-            }
+          if (elapsed < 3.6) {
+            bounceActive = true;
+            const scale = 1 + Math.sin(elapsed * 6) * 0.045 * Math.exp(-elapsed * 0.7);
+            ctx.translate(cssWidth / 2, cssHeight / 2);
+            ctx.scale(scale, scale);
+            ctx.translate(-cssWidth / 2, -cssHeight / 2);
           }
         }
 
-        // 3. Glowing animated guide dot modeling standard direction
+        // Composite cached static track & painted stroke layers in 2 fast blits
+        if (trackCacheRef.current && trackCacheRef.current.width > 0) {
+          ctx.drawImage(trackCacheRef.current, 0, 0, cssWidth, cssHeight);
+        }
+        if (paintCacheRef.current && paintCacheRef.current.width > 0) {
+          ctx.drawImage(paintCacheRef.current, 0, 0, cssWidth, cssHeight);
+        }
+
+        // Calm, constant-speed arc-length glowing guide dot
         const guideIdx = getActiveGuideStrokeIndex(state);
+        if (guideIdx !== lastGuideStrokeIdxRef.current) {
+          lastGuideStrokeIdxRef.current = guideIdx;
+          guideStartTimeRef.current = now;
+        }
         if (guideIdx >= 0) {
           const guidePts = state.strokes[guideIdx].checkpoints;
           if (guidePts.length > 0) {
-            const cycle = ((now / 1800) % 1);
-            const posF = cycle * (guidePts.length - 1);
-            const i0 = Math.floor(posF);
-            const i1 = Math.min(guidePts.length - 1, i0 + 1);
-            const frac = posF - i0;
-            const gx = offsetX + (guidePts[i0].x + (guidePts[i1].x - guidePts[i0].x) * frac) * size;
-            const gy = offsetY + (guidePts[i0].y + (guidePts[i1].y - guidePts[i0].y) * frac) * size;
-            const pulse = 1 + Math.sin(now / 220) * 0.16;
+            const elapsedMs = now - guideStartTimeRef.current;
+            const { point } = getGuideDotPosition(guidePts, elapsedMs);
+            const gx = offsetX + point.x * size;
+            const gy = offsetY + point.y * size;
+            const pulse = 1 + Math.sin(now / 260) * 0.14;
 
             // Start anchor soft ring
             const startX = offsetX + guidePts[0].x * size;
             const startY = offsetY + guidePts[0].y * size;
             ctx.beginPath();
             ctx.arc(startX, startY, trackWidth * 0.32, 0, Math.PI * 2);
-            ctx.fillStyle = `${activeColor.hex}33`;
+            ctx.fillStyle = alphaColors.ring;
             ctx.fill();
 
             // Moving glowing beacon
             ctx.beginPath();
             ctx.arc(gx, gy, trackWidth * 0.42 * pulse, 0, Math.PI * 2);
-            ctx.fillStyle = `${activeColor.hex}44`;
+            ctx.fillStyle = alphaColors.glow;
             ctx.fill();
 
             ctx.beginPath();
@@ -282,51 +400,75 @@ export function TraceMode() {
           }
         }
 
-        // 4. Harmless off-track touch ripples
-        const nextRipples: RippleEffect[] = [];
-        for (const r of ripplesRef.current) {
-          r.life += 1;
-          if (r.life < r.maxLife) {
-            const p = r.life / r.maxLife;
-            ctx.beginPath();
-            ctx.arc(r.x, r.y, 12 + p * 46, 0, Math.PI * 2);
-            ctx.strokeStyle = r.color;
-            ctx.globalAlpha = 0.5 * (1 - p);
-            ctx.lineWidth = 4;
-            ctx.stroke();
-            ctx.globalAlpha = 1;
-            nextRipples.push(r);
+        // Time-based off-track ripples (consistent across 60Hz & 120Hz ProMotion)
+        const ripples = ripplesRef.current;
+        if (ripples.length > 0) {
+          let writeIdx = 0;
+          for (let i = 0; i < ripples.length; i++) {
+            const r = ripples[i];
+            r.lifeSec += dt;
+            if (r.lifeSec < r.maxLifeSec) {
+              const p = r.lifeSec / r.maxLifeSec;
+              ctx.beginPath();
+              ctx.arc(r.x, r.y, 12 + p * 46, 0, Math.PI * 2);
+              ctx.strokeStyle = r.color;
+              ctx.globalAlpha = 0.5 * (1 - p);
+              ctx.lineWidth = 4;
+              ctx.stroke();
+              ripples[writeIdx++] = r;
+            }
           }
+          ctx.globalAlpha = 1;
+          ripples.length = writeIdx;
         }
-        ripplesRef.current = nextRipples;
 
-        // 5. Finger sparkle trail particles
-        const nextSparkles: SparkleParticle[] = [];
-        for (const sp of sparklesRef.current) {
-          sp.x += sp.vx;
-          sp.y += sp.vy;
-          sp.life += 1;
-          if (sp.life < sp.maxLife) {
-            const alpha = 1 - sp.life / sp.maxLife;
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = sp.color;
-            ctx.beginPath();
-            ctx.arc(sp.x, sp.y, sp.radius * alpha, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.globalAlpha = 1;
-            nextSparkles.push(sp);
+        // Time-based finger sparkle particles
+        const sparkles = sparklesRef.current;
+        if (sparkles.length > 0) {
+          let writeIdx = 0;
+          for (let i = 0; i < sparkles.length; i++) {
+            const sp = sparkles[i];
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+            sp.lifeSec += dt;
+            if (sp.lifeSec < sp.maxLifeSec) {
+              const alpha = 1 - sp.lifeSec / sp.maxLifeSec;
+              ctx.globalAlpha = alpha;
+              ctx.fillStyle = sp.color;
+              ctx.beginPath();
+              ctx.arc(sp.x, sp.y, sp.radius * alpha, 0, Math.PI * 2);
+              ctx.fill();
+              sparkles[writeIdx++] = sp;
+            }
           }
+          ctx.globalAlpha = 1;
+          sparkles.length = writeIdx;
         }
-        sparklesRef.current = nextSparkles;
 
         ctx.restore();
+
+        // Pause rAF when complete bounce & particles settle to save GPU/battery
+        const needsNextFrame =
+          guideIdx >= 0 || bounceActive || ripples.length > 0 || sparkles.length > 0;
+        if (needsNextFrame) {
+          rafId = window.requestAnimationFrame(render);
+        }
       }
-      rafId = window.requestAnimationFrame(render);
     };
 
-    rafId = window.requestAnimationFrame(render);
+    const wakeLoop = () => {
+      if (mounted && rafId === 0) {
+        lastNow = performance.now();
+        rafId = window.requestAnimationFrame(render);
+      }
+    };
+    wakeLoopRef.current = wakeLoop;
+    wakeLoop();
+
     return () => {
-      window.cancelAnimationFrame(rafId);
+      mounted = false;
+      wakeLoopRef.current = null;
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
       observer?.disconnect();
     };
   }, []);
@@ -334,8 +476,11 @@ export function TraceMode() {
   const processPointerAt = useCallback((clientX: number, clientY: number, isDown: boolean) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    if (isDown || !canvasRectRef.current || canvasRectRef.current.width <= 0) {
+      canvasRectRef.current = canvas.getBoundingClientRect();
+    }
+    const rect = canvasRectRef.current;
+    if (!rect || rect.width <= 0 || rect.height <= 0) return;
 
     const px = clientX - rect.left;
     const py = clientY - rect.top;
@@ -345,7 +490,6 @@ export function TraceMode() {
     const normX = (px - offsetX) / size;
     const normY = (py - offsetY) / size;
     const trackWidth = Math.max(44, Math.min(76, size * 0.145));
-    // Forgiving ~1.5x visual track radius in normalized board coordinates
     const hitRadius = ((trackWidth / 2) * 1.55) / size;
 
     const prevNorm = isDown ? null : lastNormPosRef.current;
@@ -366,24 +510,24 @@ export function TraceMode() {
       pointsToTest.push({ x: normX, y: normY });
     }
 
-    let current = traceStateRef.current;
-    let anyHit = false;
-    let totalFilledDelta = 0;
+    const res = applyTracePoints(traceStateRef.current, pointsToTest, hitRadius);
 
-    for (const pt of pointsToTest) {
-      const res = applyTracePoint(current, pt.x, pt.y, hitRadius);
-      current = res.state;
-      if (res.hitAny) anyHit = true;
-      totalFilledDelta += res.newlyFilledCount;
-    }
+    if (res.newlyFilledCount > 0) {
+      traceStateRef.current = res.state;
+      paintDirtyRef.current = true;
+      if (res.justCompletedStroke) {
+        trackDirtyRef.current = true;
+      }
+      canvas.dataset.filled = String(res.state.totalFilledCount);
 
-    if (totalFilledDelta > 0) {
-      traceStateRef.current = current;
-      setTraceState(current);
-      // Spawn joyful sparkles around finger
+      if (res.justCompletedCharacter) {
+        setTraceState(res.state);
+      }
+
+      // Spawn time-scaled sparkles around finger
       for (let i = 0; i < 4; i++) {
         const angle = Math.random() * Math.PI * 2;
-        const speed = 0.8 + Math.random() * 2.2;
+        const speed = 50 + Math.random() * 130; // px per second
         sparklesRef.current.push({
           x: px + (Math.random() - 0.5) * 16,
           y: py + (Math.random() - 0.5) * 16,
@@ -394,26 +538,31 @@ export function TraceMode() {
             i === 0
               ? '#FFFFFF'
               : TODDLER_PALETTE[Math.floor(Math.random() * TODDLER_PALETTE.length)].hex,
-          life: 0,
-          maxLife: 24 + Math.floor(Math.random() * 14),
+          lifeSec: 0,
+          maxLifeSec: 0.4 + Math.random() * 0.24,
         });
       }
-    } else if (isDown && !anyHit) {
-      // Gentle harmless off-track visual ripple
+      wakeLoopRef.current?.();
+    } else if (isDown && !res.hitAny) {
       ripplesRef.current.push({
         x: px,
         y: py,
-        life: 0,
-        maxLife: 26,
+        lifeSec: 0,
+        maxLifeSec: 0.44,
         color: swatchRef.current.hex,
       });
+      wakeLoopRef.current?.();
     }
   }, []);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (activePointerIdRef.current !== null) return;
     activePointerIdRef.current = e.pointerId;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore synthetic PointerEvents
+    }
     processPointerAt(e.clientX, e.clientY, true);
   };
 
@@ -426,13 +575,14 @@ export function TraceMode() {
     if (activePointerIdRef.current !== e.pointerId) return;
     activePointerIdRef.current = null;
     lastNormPosRef.current = null;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    }
+    // Sync React state once per stroke lift rather than every pointermove
+    if (traceStateRef.current !== traceState) {
+      setTraceState(traceStateRef.current);
+    }
   };
-
-  const filledCount = traceState.strokes.reduce(
-    (sum, s) => sum + s.filled.filter(Boolean).length,
-    0,
-  );
 
   return (
     <section className="mode-shell" aria-label="Rainbow Trace">
@@ -492,35 +642,21 @@ export function TraceMode() {
       </div>
 
       <div
-        ref={containerRef}
-        style={{
-          flex: 1,
-          minHeight: 0,
-          width: '100%',
-          maxWidth: 880,
-          margin: '0 auto',
-          borderRadius: 36,
-          background: '#FFFFFF',
-          border: `5px solid ${traceState.complete ? swatch.hex : '#EFE6D8'}`,
-          boxShadow: traceState.complete
-            ? `0 0 0 6px ${swatch.lightHex}, 0 16px 36px rgba(45,42,50,0.14)`
-            : '0 12px 28px rgba(45,42,50,0.1)',
-          position: 'relative',
-          overflow: 'hidden',
-          transition: 'border-color 0.3s ease, box-shadow 0.3s ease',
-        }}
+        className={`trace-stage${traceState.complete ? ' trace-stage--complete' : ''}`}
+        style={{ ['--trace-accent' as string]: swatch.hex }}
       >
         <canvas
           ref={canvasRef}
           data-testid="trace-canvas"
           data-character={currentCharacter.label}
-          data-filled={String(filledCount)}
+          data-filled={String(traceStateRef.current.totalFilledCount)}
           data-complete={String(traceState.complete)}
           style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerEnd}
           onPointerCancel={handlePointerEnd}
+          onLostPointerCapture={handlePointerEnd}
         />
       </div>
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
 import {
   applySortMatch,
@@ -33,7 +33,7 @@ interface ActiveDrag {
   moved: boolean;
 }
 
-function ShapeSvg({ shape, hex }: { shape: SortShape; hex: string }) {
+const ShapeSvg = memo(function ShapeSvg({ shape, hex }: { shape: SortShape; hex: string }) {
   return (
     <svg width="86" height="86" viewBox="0 0 100 100" aria-hidden="true">
       {shape === 'star' && (
@@ -74,13 +74,14 @@ function ShapeSvg({ shape, hex }: { shape: SortShape; hex: string }) {
       )}
     </svg>
   );
-}
+});
 
 export function CountMode() {
   const [subMode, setSubMode] = useState<CountSubMode>('balloons');
 
   // Pop & Count Balloons state
   const [balloonRoundIdx, setBalloonRoundIdx] = useState(0);
+  const balloonRoundIdxRef = useRef(0);
   const [balloonRound, setBalloonRound] = useState<BalloonRound>(() => createBalloonRound(0));
   const balloonRoundRef = useRef(balloonRound);
   balloonRoundRef.current = balloonRound;
@@ -89,18 +90,19 @@ export function CountMode() {
 
   // Color Bucket Sort state
   const [sortRoundIdx, setSortRoundIdx] = useState(0);
+  const sortRoundIdxRef = useRef(0);
   const [sortRound, setSortRound] = useState<SortRound>(() => createSortRound(0));
   const sortRoundRef = useRef(sortRound);
   sortRoundRef.current = sortRound;
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-  const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
+  const [draggingItemId, setDraggingItemId] = useState<string | null>(null);
   const [hintBucketId, setHintBucketId] = useState<string | null>(null);
 
   const activeDragRef = useRef<ActiveDrag | null>(null);
-  activeDragRef.current = activeDrag;
-
+  const itemElsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const bucketElsRef = useRef<Record<string, HTMLButtonElement | null>>({});
   const nextTimerRef = useRef<number | null>(null);
+  const hintTimerRef = useRef<number | null>(null);
 
   const clearNextTimer = useCallback(() => {
     if (nextTimerRef.current !== null) {
@@ -109,37 +111,46 @@ export function CountMode() {
     }
   }, []);
 
+  const clearHintTimer = useCallback(() => {
+    if (hintTimerRef.current !== null) {
+      window.clearTimeout(hintTimerRef.current);
+      hintTimerRef.current = null;
+    }
+  }, []);
+
   const advanceBalloonRound = useCallback(() => {
     clearNextTimer();
-    setBalloonRoundIdx((prev) => {
-      const next = prev + 1;
-      const fresh = createBalloonRound(next);
-      balloonRoundRef.current = fresh;
-      setBalloonRound(fresh);
-      setPopBadges([]);
-      return next;
-    });
+    const next = balloonRoundIdxRef.current + 1;
+    balloonRoundIdxRef.current = next;
+    const fresh = createBalloonRound(next);
+    balloonRoundRef.current = fresh;
+    setBalloonRoundIdx(next);
+    setBalloonRound(fresh);
+    setPopBadges([]);
   }, [clearNextTimer]);
 
   const advanceSortRound = useCallback(() => {
     clearNextTimer();
+    clearHintTimer();
+    activeDragRef.current = null;
+    setDraggingItemId(null);
     setSelectedItemId(null);
-    setActiveDrag(null);
     setHintBucketId(null);
-    setSortRoundIdx((prev) => {
-      const next = prev + 1;
-      const fresh = createSortRound(next);
-      sortRoundRef.current = fresh;
-      setSortRound(fresh);
-      return next;
-    });
-  }, [clearNextTimer]);
+    const next = sortRoundIdxRef.current + 1;
+    sortRoundIdxRef.current = next;
+    const fresh = createSortRound(next);
+    sortRoundRef.current = fresh;
+    setSortRoundIdx(next);
+    setSortRound(fresh);
+  }, [clearNextTimer, clearHintTimer]);
 
   useEffect(() => {
-    return clearNextTimer;
-  }, [clearNextTimer]);
+    return () => {
+      clearNextTimer();
+      clearHintTimer();
+    };
+  }, [clearNextTimer, clearHintTimer]);
 
-  // Auto-advance after celebration
   useEffect(() => {
     clearNextTimer();
     if (subMode === 'balloons' && balloonRound.complete) {
@@ -148,11 +159,20 @@ export function CountMode() {
       nextTimerRef.current = window.setTimeout(advanceSortRound, 2500);
     }
     return clearNextTimer;
-  }, [subMode, balloonRound.complete, sortRound.complete, advanceBalloonRound, advanceSortRound, clearNextTimer]);
+  }, [
+    subMode,
+    balloonRound.complete,
+    sortRound.complete,
+    advanceBalloonRound,
+    advanceSortRound,
+    clearNextTimer,
+  ]);
 
   const switchSubMode = (next: CountSubMode) => {
     clearNextTimer();
-    setActiveDrag(null);
+    clearHintTimer();
+    activeDragRef.current = null;
+    setDraggingItemId(null);
     setSelectedItemId(null);
     setHintBucketId(null);
     setSubMode(next);
@@ -171,15 +191,14 @@ export function CountMode() {
       ...prev.slice(-8),
       { id, xPct: target.xPct, yPct: target.yPct, num: poppedNumber, colorHex: target.color.hex },
     ]);
-    window.setTimeout(() => {
-      setPopBadges((prev) => prev.filter((b) => b.id !== id));
-    }, 950);
   };
 
   const triggerBucketHint = (bucketId: string) => {
+    clearHintTimer();
     setHintBucketId(bucketId);
-    window.setTimeout(() => {
+    hintTimerRef.current = window.setTimeout(() => {
       setHintBucketId((cur) => (cur === bucketId ? null : cur));
+      hintTimerRef.current = null;
     }, 1100);
   };
 
@@ -196,8 +215,12 @@ export function CountMode() {
 
   const handleSortItemPointerDown = (item: SortItem, e: React.PointerEvent<HTMLButtonElement>) => {
     if (item.sorted || activeDragRef.current !== null) return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const drag: ActiveDrag = {
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+    } catch {
+      // Ignore synthetic PointerEvents
+    }
+    activeDragRef.current = {
       itemId: item.id,
       pointerId: e.pointerId,
       startX: e.clientX,
@@ -206,8 +229,7 @@ export function CountMode() {
       dy: 0,
       moved: false,
     };
-    activeDragRef.current = drag;
-    setActiveDrag(drag);
+    setDraggingItemId(item.id);
     setSelectedItemId(item.id);
   };
 
@@ -216,18 +238,26 @@ export function CountMode() {
     if (!drag || drag.pointerId !== e.pointerId) return;
     const dx = e.clientX - drag.startX;
     const dy = e.clientY - drag.startY;
-    const moved = drag.moved || Math.hypot(dx, dy) > 10;
-    const nextDrag: ActiveDrag = { ...drag, dx, dy, moved };
-    activeDragRef.current = nextDrag;
-    setActiveDrag(nextDrag);
+    drag.dx = dx;
+    drag.dy = dy;
+    if (!drag.moved && Math.hypot(dx, dy) > 10) {
+      drag.moved = true;
+    }
+    // Direct GPU-composited transform mutation: zero React re-renders during drag!
+    const el = itemElsRef.current[drag.itemId];
+    if (el) {
+      el.style.transform = `translate3d(-50%, -50%, 0) translate3d(${dx}px, ${dy}px, 0) scale(1.18)`;
+    }
   };
 
   const handleSortItemPointerEnd = (item: SortItem, e: React.PointerEvent<HTMLButtonElement>) => {
     const drag = activeDragRef.current;
     if (!drag || drag.pointerId !== e.pointerId) return;
-    e.currentTarget.releasePointerCapture?.(e.pointerId);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture?.(e.pointerId);
+    }
     activeDragRef.current = null;
-    setActiveDrag(null);
+    setDraggingItemId(null);
 
     if (drag.moved) {
       const result = evaluateBucketDrop(item, { x: e.clientX, y: e.clientY }, getBucketRects(), 48);
@@ -236,11 +266,17 @@ export function CountMode() {
         sortRoundRef.current = applied.round;
         setSortRound(applied.round);
         setSelectedItemId(null);
-      } else if (result.outcome === 'boing' && result.hintBucketId) {
-        triggerBucketHint(result.hintBucketId);
+      } else {
+        // Smoothly snap back to resting position
+        const el = itemElsRef.current[item.id];
+        if (el) {
+          el.style.transform = 'translate3d(-50%, -50%, 0) scale(1)';
+        }
+        if (result.outcome === 'boing' && result.hintBucketId) {
+          triggerBucketHint(result.hintBucketId);
+        }
       }
     } else {
-      // Short tap selects item for tap-to-bucket fallback
       setSelectedItemId(item.id);
     }
   };
@@ -339,11 +375,16 @@ export function CountMode() {
                 style={{
                   left: `${balloon.xPct}%`,
                   top: `${balloon.yPct}%`,
-                  animationDelay: `${(idx % 5) * 0.35}s`,
                 }}
                 onPointerDown={() => handlePopBalloon(balloon.id)}
               >
-                <svg width="100%" height="100%" viewBox="0 0 110 140" fill="none" aria-hidden="true">
+                <svg
+                  className="balloon-svg"
+                  style={{ animationDelay: `${(idx % 5) * 0.35}s` }}
+                  viewBox="0 0 110 140"
+                  fill="none"
+                  aria-hidden="true"
+                >
                   <path
                     d="M55 102 Q48 118 58 134"
                     stroke="#2D2A32"
@@ -369,17 +410,14 @@ export function CountMode() {
           {popBadges.map((badge) => (
             <div
               key={badge.id}
+              className="number-pop"
               style={{
-                position: 'absolute',
                 left: `${badge.xPct}%`,
                 top: `${badge.yPct}%`,
-                fontSize: 78,
-                fontWeight: 900,
                 color: badge.colorHex,
-                textShadow: '0 4px 0 #FFFFFF, 0 8px 18px rgba(45,42,50,0.2)',
-                pointerEvents: 'none',
-                animation: 'numberPop 0.9s ease-out forwards',
-                zIndex: 15,
+              }}
+              onAnimationEnd={() => {
+                setPopBadges((prev) => prev.filter((b) => b.id !== badge.id));
               }}
             >
               {badge.num}
@@ -398,17 +436,7 @@ export function CountMode() {
                 pointerEvents: 'none',
               }}
             >
-              <span
-                style={{
-                  fontSize: 'clamp(110px, 24vw, 190px)',
-                  fontWeight: 900,
-                  color: '#FF4D6D',
-                  textShadow: '0 8px 0 #FFCA3A, 0 18px 34px rgba(45,42,50,0.2)',
-                  animation: 'joyBounce 0.9s ease-in-out infinite',
-                }}
-              >
-                {balloonRound.targetCount}
-              </span>
+              <span className="balloon-total-num">{balloonRound.targetCount}</span>
             </div>
           )}
         </div>
@@ -418,14 +446,18 @@ export function CountMode() {
         <div className="count-stage" data-testid="sort-stage" data-round={sortRoundIdx}>
           {sortRound.items.map((item) => {
             if (item.sorted) return null;
-            const isDragging = activeDrag?.itemId === item.id;
-            const isSelected = selectedItemId === item.id;
-            const tx = isDragging ? activeDrag.dx : 0;
-            const ty = isDragging ? activeDrag.dy : 0;
+            const isDragging = draggingItemId === item.id;
+            const isSelected = selectedItemId === item.id && !isDragging;
+            const active = activeDragRef.current;
+            const tx = isDragging && active ? active.dx : 0;
+            const ty = isDragging && active ? active.dy : 0;
 
             return (
               <button
                 key={item.id}
+                ref={(el) => {
+                  itemElsRef.current[item.id] = el;
+                }}
                 type="button"
                 data-testid={`sort-item-${item.id}`}
                 data-color-id={item.color.id}
@@ -435,7 +467,7 @@ export function CountMode() {
                 style={{
                   left: `${item.xPct}%`,
                   top: `${item.yPct}%`,
-                  transform: `translate(-50%, -50%) translate3d(${tx}px, ${ty}px, 0) scale(${
+                  transform: `translate3d(-50%, -50%, 0) translate3d(${tx}px, ${ty}px, 0) scale(${
                     isDragging ? 1.18 : isSelected ? 1.12 : 1
                   })`,
                   zIndex: isDragging ? 30 : isSelected ? 12 : 5,
@@ -445,6 +477,7 @@ export function CountMode() {
                 onPointerMove={handleSortItemPointerMove}
                 onPointerUp={(e) => handleSortItemPointerEnd(item, e)}
                 onPointerCancel={(e) => handleSortItemPointerEnd(item, e)}
+                onLostPointerCapture={(e) => handleSortItemPointerEnd(item, e)}
               >
                 <ShapeSvg shape={item.shape} hex={item.color.hex} />
               </button>

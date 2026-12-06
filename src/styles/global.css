@@ -22,8 +22,8 @@ body,
 #root {
   position: fixed;
   inset: 0;
-  width: 100vw;
-  height: 100dvh;
+  width: 100%;
+  height: 100%;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -105,21 +105,12 @@ button:active {
   background: var(--bg-card);
   box-shadow: var(--shadow-soft);
   border: 6px solid transparent;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
-  animation: tileFloat 4s ease-in-out infinite;
-}
-
-.home-tile:nth-child(2) {
-  animation-delay: 0.45s;
-}
-
-.home-tile:nth-child(3) {
-  animation-delay: 0.9s;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
 }
 
 .home-tile:active {
   transform: scale(0.95);
-  box-shadow: var(--shadow-pop);
 }
 
 .home-tile--trace {
@@ -141,6 +132,16 @@ button:active {
   width: min(210px, 76%);
   height: auto;
   pointer-events: none;
+  animation: tileFloat 4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.home-tile:nth-child(2) .home-tile-art {
+  animation-delay: 0.45s;
+}
+
+.home-tile:nth-child(3) .home-tile-art {
+  animation-delay: 0.9s;
 }
 
 /* Global Home Button */
@@ -229,7 +230,41 @@ button:active {
   background: #2ec4b6;
   border-color: #1da89b;
   color: #ffffff;
-  animation: pulseBig 1.1s ease-in-out infinite;
+  box-shadow: 0 10px 24px rgba(46, 196, 182, 0.45);
+  animation: pulseBig 1.15s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Mode 1 Trace Stage */
+.trace-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  border-radius: 36px;
+  background: #ffffff;
+  border: 5px solid #efe6d8;
+  box-shadow: var(--shadow-soft);
+  position: relative;
+  overflow: hidden;
+  contain: layout paint;
+}
+
+.trace-stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 31px;
+  border: 5px solid var(--trace-accent, #ff4d6d);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  will-change: opacity;
+}
+
+.trace-stage--complete::after {
+  opacity: 1;
 }
 
 /* Celebration Overlay */
@@ -239,10 +274,12 @@ button:active {
   z-index: 35;
   pointer-events: none;
   overflow: hidden;
+  contain: layout paint;
 }
 
 .celebration-particle {
   position: absolute;
+  top: 0;
   pointer-events: auto;
   cursor: pointer;
   background: transparent;
@@ -251,22 +288,34 @@ button:active {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: confettiDrop var(--dur, 3.2s) cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  animation: confettiDrop var(--dur, 3.2s) cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 .celebration-particle--popped {
   pointer-events: none;
-  animation: popBurst 0.35s ease-out forwards;
+  animation-play-state: paused;
 }
 
-/* Animations */
+.celebration-particle-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform, opacity;
+}
+
+.celebration-particle-inner--popped {
+  animation: popBurst 0.34s ease-out forwards;
+}
+
+/* Animations (GPU compositor-only transform + opacity) */
 @keyframes tileFloat {
   0%,
   100% {
-    transform: translateY(0px);
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translateY(-7px);
+    transform: translate3d(0, -7px, 0);
   }
 }
 
@@ -274,11 +323,9 @@ button:active {
   0%,
   100% {
     transform: scale(1);
-    box-shadow: 0 8px 20px rgba(46, 196, 182, 0.35);
   }
   50% {
     transform: scale(1.12);
-    box-shadow: 0 14px 30px rgba(46, 196, 182, 0.55);
   }
 }
 
@@ -289,11 +336,14 @@ button:active {
   }
   12% {
     opacity: 1;
-    transform: translate3d(var(--drift-mid, 0px), 12vh, 0) rotate(90deg) scale(1.1);
+    transform: translate3d(var(--drift-mid, 0px), 12vh, 0) rotate(90deg) scale(1.08);
+  }
+  88% {
+    opacity: 0.95;
   }
   100% {
-    transform: translate3d(var(--drift-end, 0px), 108vh, 0) rotate(540deg) scale(0.95);
-    opacity: 0.9;
+    transform: translate3d(var(--drift-end, 0px), 108vh, 0) rotate(540deg) scale(0.92);
+    opacity: 0;
   }
 }
 
@@ -314,79 +364,87 @@ button:active {
     transform: scale(1) rotate(0deg);
   }
   30% {
-    transform: scale(1.09) rotate(-2deg);
+    transform: scale(1.08) rotate(-2deg);
   }
   65% {
-    transform: scale(1.06) rotate(2deg);
+    transform: scale(1.05) rotate(2deg);
   }
 }
 
 @keyframes joyFlutter {
   0%,
   100% {
-    transform: scaleX(1) translateY(0);
+    transform: scaleX(1) translate3d(0, 0, 0);
   }
   25% {
-    transform: scaleX(0.92) translateY(-8px);
+    transform: scaleX(0.92) translate3d(0, -8px, 0);
   }
   50% {
-    transform: scaleX(1.04) translateY(-2px);
+    transform: scaleX(1.04) translate3d(0, -2px, 0);
   }
   75% {
-    transform: scaleX(0.93) translateY(-8px);
+    transform: scaleX(0.93) translate3d(0, -8px, 0);
   }
 }
 
 @keyframes joyRocket {
   0%,
   100% {
-    transform: translateY(0) rotate(0deg);
+    transform: translate3d(0, 0, 0) rotate(0deg);
   }
   25% {
-    transform: translateY(-14px) rotate(-2deg);
+    transform: translate3d(0, -14px, 0) rotate(-2deg);
   }
   50% {
-    transform: translateY(-22px) rotate(2deg);
+    transform: translate3d(0, -22px, 0) rotate(2deg);
   }
   75% {
-    transform: translateY(-10px) rotate(-1deg);
+    transform: translate3d(0, -10px, 0) rotate(-1deg);
   }
 }
 
 @keyframes joyShimmer {
   0%,
   100% {
-    filter: drop-shadow(0 0 0 rgba(255, 202, 58, 0));
     transform: scale(1);
   }
   50% {
-    filter: drop-shadow(0 0 22px rgba(255, 202, 58, 0.75));
     transform: scale(1.04);
+  }
+}
+
+@keyframes glowPulse {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
 @keyframes paintRipple {
   0% {
-    transform: translate(-50%, -50%) scale(0.2);
+    transform: translate3d(-50%, -50%, 0) scale(0.2);
     opacity: 0.85;
   }
   100% {
-    transform: translate(-50%, -50%) scale(2.8);
+    transform: translate3d(-50%, -50%, 0) scale(2.8);
     opacity: 0;
   }
 }
 
 @keyframes numberPop {
   0% {
-    transform: translate(-50%, -50%) scale(0.3);
+    transform: translate3d(-50%, -50%, 0) scale(0.3);
     opacity: 0;
   }
   30% {
-    transform: translate(-50%, -65%) scale(1.25);
+    transform: translate3d(-50%, -65%, 0) scale(1.25);
     opacity: 1;
   }
   100% {
-    transform: translate(-50%, -115%) scale(1);
+    transform: translate3d(-50%, -115%, 0) scale(1);
     opacity: 0;
   }
 }
@@ -394,10 +452,10 @@ button:active {
 @keyframes balloonBob {
   0%,
   100% {
-    transform: translate(-50%, -50%) translateY(0px) rotate(-2deg);
+    transform: translate3d(0, 0, 0) rotate(-2deg);
   }
   50% {
-    transform: translate(-50%, -50%) translateY(-10px) rotate(2deg);
+    transform: translate3d(0, -10px, 0) rotate(2deg);
   }
 }
 
@@ -417,10 +475,10 @@ button:active {
 @keyframes bucketDance {
   0%,
   100% {
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
   45% {
-    transform: translateY(-14px) scale(1.1);
+    transform: translate3d(0, -14px, 0) scale(1.1);
   }
 }
 
@@ -449,6 +507,18 @@ button:active {
   justify-content: center;
   padding: 12px;
   overflow: hidden;
+  contain: layout paint;
+}
+
+.coloring-stage--shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 29px;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 202, 58, 0.24), transparent 72%);
+  animation: glowPulse 1s ease-in-out 2;
+  will-change: opacity;
 }
 
 .coloring-svg {
@@ -459,20 +529,29 @@ button:active {
   touch-action: none;
 }
 
+.coloring-svg [data-region-id] {
+  cursor: pointer;
+  transition: fill 0.16s ease;
+}
+
 .coloring-svg--bounce {
   animation: joyBounce 0.9s ease-in-out 2;
+  will-change: transform;
 }
 
 .coloring-svg--flutter {
   animation: joyFlutter 0.95s ease-in-out 2;
+  will-change: transform;
 }
 
 .coloring-svg--rocket {
   animation: joyRocket 1s ease-in-out 2;
+  will-change: transform;
 }
 
 .coloring-svg--shimmer {
   animation: joyShimmer 1s ease-in-out 2;
+  will-change: transform;
 }
 
 .coloring-dock {
@@ -504,8 +583,9 @@ button:active {
   border-radius: 50%;
   border: 4px solid #ffffff;
   box-shadow: 0 5px 12px rgba(45, 42, 50, 0.16);
-  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
   position: relative;
+  will-change: transform;
 }
 
 .color-blob--active {
@@ -538,6 +618,7 @@ button:active {
   border: 5px solid #efe6d8;
   box-shadow: var(--shadow-soft);
   overflow: hidden;
+  contain: layout paint;
 }
 
 .bead-bar {
@@ -569,11 +650,41 @@ button:active {
   height: clamp(114px, 16vw, 156px);
   background: transparent;
   padding: 0;
-  animation: balloonBob 3.1s ease-in-out infinite;
+  transform: translate3d(-50%, -50%, 0);
+  transition: transform 0.12s ease-out;
+  will-change: transform;
 }
 
 .balloon-btn:active {
-  transform: translate(-50%, -50%) scale(1.15);
+  transform: translate3d(-50%, -50%, 0) scale(1.14);
+}
+
+.balloon-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: balloonBob 3.1s ease-in-out infinite;
+  will-change: transform;
+}
+
+.number-pop {
+  position: absolute;
+  font-size: 78px;
+  font-weight: 900;
+  text-shadow: 0 4px 0 #ffffff, 0 6px 10px rgba(45, 42, 50, 0.18);
+  pointer-events: none;
+  animation: numberPop 0.9s ease-out forwards;
+  will-change: transform, opacity;
+  z-index: 15;
+}
+
+.balloon-total-num {
+  font-size: clamp(110px, 24vw, 190px);
+  font-weight: 900;
+  color: #ff4d6d;
+  text-shadow: 0 7px 0 #ffca3a, 0 12px 18px rgba(45, 42, 50, 0.16);
+  animation: joyBounce 0.9s ease-in-out 3;
+  will-change: transform;
 }
 
 .sort-buckets-row {
@@ -598,6 +709,7 @@ button:active {
   align-items: center;
   justify-content: center;
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
 }
 
 .sort-bucket--hint {
@@ -618,8 +730,14 @@ button:active {
   align-items: center;
   justify-content: center;
   transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
 }
 
-.sort-item-btn--selected {
-  filter: drop-shadow(0 0 12px rgba(45, 42, 50, 0.35));
+.sort-item-btn--selected::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 202, 58, 0.45) 0%, rgba(255, 202, 58, 0) 70%);
+  pointer-events: none;
 }

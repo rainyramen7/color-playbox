@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { TODDLER_PALETTE } from '../palette';
-import { COLORING_SCENES } from '../modes/coloring/scenes';
+import { COLORING_SCENES, type ColoringRegion } from '../modes/coloring/scenes';
 import {
   RAINBOW_SWATCH_ID,
   createFillMap,
@@ -12,16 +12,191 @@ import {
 } from '../modes/coloring/coloringState';
 import { ColoringMode } from '../modes/ColoringMode';
 
+const PUFFIN_ROCK_IDS = [
+  'oona-puffin',
+  'baba-puffin',
+  'mossy-shrew',
+  'may-rabbit',
+  'silky-seal',
+  'bernie-crab',
+] as const;
+
+type Point = [number, number];
+
+function pointInPolygon(x: number, y: number, poly: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, yi] = poly[i];
+    const [xj, yj] = poly[j];
+    const intersect = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function samplePathToPolygon(d: string): Point[] {
+  const tokens = d.match(/[a-zA-Z]|-?\d*\.?\d+/g) ?? [];
+  const pts: Point[] = [];
+  let i = 0;
+  let cx = 0;
+  let cy = 0;
+  let sx = 0;
+  let sy = 0;
+  let cmd = '';
+
+  const nextNum = () => Number(tokens[i++]);
+
+  while (i < tokens.length) {
+    if (/^[a-zA-Z]$/.test(tokens[i])) {
+      cmd = tokens[i++];
+    }
+    if (cmd === 'M') {
+      cx = nextNum();
+      cy = nextNum();
+      sx = cx;
+      sy = cy;
+      pts.push([cx, cy]);
+      cmd = 'L';
+    } else if (cmd === 'L') {
+      cx = nextNum();
+      cy = nextNum();
+      pts.push([cx, cy]);
+    } else if (cmd === 'H') {
+      cx = nextNum();
+      pts.push([cx, cy]);
+    } else if (cmd === 'V') {
+      cy = nextNum();
+      pts.push([cx, cy]);
+    } else if (cmd === 'Q') {
+      const x1 = nextNum();
+      const y1 = nextNum();
+      const x2 = nextNum();
+      const y2 = nextNum();
+      const steps = 16;
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const mt = 1 - t;
+        pts.push([
+          mt * mt * cx + 2 * mt * t * x1 + t * t * x2,
+          mt * mt * cy + 2 * mt * t * y1 + t * t * y2,
+        ]);
+      }
+      cx = x2;
+      cy = y2;
+    } else if (cmd === 'C') {
+      const x1 = nextNum();
+      const y1 = nextNum();
+      const x2 = nextNum();
+      const y2 = nextNum();
+      const x3 = nextNum();
+      const y3 = nextNum();
+      const steps = 16;
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const mt = 1 - t;
+        pts.push([
+          mt * mt * mt * cx + 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t * x3,
+          mt * mt * mt * cy + 3 * mt * mt * t * y1 + 3 * mt * t * t * y2 + t * t * t * y3,
+        ]);
+      }
+      cx = x3;
+      cy = y3;
+    } else if (cmd === 'Z' || cmd === 'z') {
+      cx = sx;
+      cy = sy;
+      pts.push([cx, cy]);
+      cmd = '';
+    } else {
+      throw new Error(`Unsupported SVG path command "${cmd}" in occlusion check`);
+    }
+  }
+  return pts;
+}
+
+function buildRegionHitTester(region: ColoringRegion): (x: number, y: number) => boolean {
+  if (region.tag === 'circle') {
+    const cx = Number(region.attrs.cx);
+    const cy = Number(region.attrs.cy);
+    const r = Number(region.attrs.r);
+    const r2 = r * r;
+    return (x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= r2;
+  }
+  if (region.tag === 'ellipse') {
+    const cx = Number(region.attrs.cx);
+    const cy = Number(region.attrs.cy);
+    const rx = Number(region.attrs.rx);
+    const ry = Number(region.attrs.ry);
+    return (x, y) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+  }
+  if (region.tag === 'rect') {
+    const rx0 = Number(region.attrs.x);
+    const ry0 = Number(region.attrs.y);
+    const w = Number(region.attrs.width);
+    const h = Number(region.attrs.height);
+    return (x, y) => x >= rx0 && x <= rx0 + w && y >= ry0 && y <= ry0 + h;
+  }
+  if (region.tag === 'polygon') {
+    const poly: Point[] = String(region.attrs.points)
+      .trim()
+      .split(/\s+/)
+      .map((pair) => pair.split(',').map(Number) as Point);
+    return (x, y) => pointInPolygon(x, y, poly);
+  }
+  const poly = samplePathToPolygon(String(region.attrs.d));
+  return (x, y) => pointInPolygon(x, y, poly);
+}
+
 describe('coloring scenes and state', () => {
-  it('provides all 12 chunky toddler scenes with unique region IDs', () => {
-    expect(COLORING_SCENES).toHaveLength(12);
+  it('provides all 18 chunky toddler scenes including the 6 Puffin Rock characters with unique region IDs', () => {
+    expect(COLORING_SCENES).toHaveLength(18);
+    expect(COLORING_SCENES[0].id).toBe('rainbow');
     const ids = COLORING_SCENES.map((s) => s.id);
-    expect(new Set(ids).size).toBe(12);
+    expect(new Set(ids).size).toBe(18);
+
+    for (const puffinId of PUFFIN_ROCK_IDS) {
+      expect(ids).toContain(puffinId);
+    }
 
     for (const scene of COLORING_SCENES) {
+      expect(scene.viewBox).toBe('0 0 600 480');
       expect(scene.regions.length).toBeGreaterThanOrEqual(4);
       const regionIds = scene.regions.map((r) => r.id);
       expect(new Set(regionIds).size).toBe(scene.regions.length);
+    }
+  });
+
+  it('ensures every region in all 6 Puffin Rock scenes has generous exposed (non-occluded) area', () => {
+    const step = 4;
+    const cellArea = step * step;
+
+    for (const sceneId of PUFFIN_ROCK_IDS) {
+      const scene = COLORING_SCENES.find((s) => s.id === sceneId);
+      expect(scene, `missing scene ${sceneId}`).toBeDefined();
+      if (!scene) continue;
+
+      const testers = scene.regions.map((r) => ({ id: r.id, test: buildRegionHitTester(r) }));
+      const exposedCounts = new Map<string, number>(scene.regions.map((r) => [r.id, 0]));
+
+      for (let y = step / 2; y < 480; y += step) {
+        for (let x = step / 2; x < 600; x += step) {
+          // SVG paints later regions on top of earlier ones, so scan from last to first
+          for (let k = testers.length - 1; k >= 0; k--) {
+            if (testers[k].test(x, y)) {
+              const id = testers[k].id;
+              exposedCounts.set(id, (exposedCounts.get(id) ?? 0) + 1);
+              break;
+            }
+          }
+        }
+      }
+
+      for (const region of scene.regions) {
+        const exposedArea = (exposedCounts.get(region.id) ?? 0) * cellArea;
+        expect(
+          exposedArea,
+          `scene "${sceneId}" region "${region.id}" should not be occluded and must have a generous tappable area`,
+        ).toBeGreaterThanOrEqual(900);
+      }
     }
   });
 

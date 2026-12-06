@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { TODDLER_PALETTE } from '../palette';
 
 interface ParticleSpec {
@@ -31,6 +31,74 @@ function buildParticles(seed: number): ParticleSpec[] {
   });
 }
 
+const CelebrationParticle = memo(function CelebrationParticle({
+  particle: p,
+  onPop,
+}: {
+  particle: ParticleSpec;
+  onPop?: () => void;
+}) {
+  const [popped, setPopped] = useState(false);
+
+  const handlePop = (e: React.PointerEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    if (popped) return;
+    setPopped(true);
+    onPop?.();
+  };
+
+  return (
+    <button
+      type="button"
+      aria-label="Pop celebration star"
+      className={`celebration-particle${popped ? ' celebration-particle--popped' : ''}`}
+      style={{
+        left: `${p.leftPct}%`,
+        animationDelay: `${p.delaySec}s`,
+        ['--dur' as string]: `${p.durationSec}s`,
+        ['--drift-mid' as string]: `${p.driftMidPx}px`,
+        ['--drift-end' as string]: `${p.driftEndPx}px`,
+      }}
+      onPointerDown={handlePop}
+    >
+      <span
+        className={`celebration-particle-inner${
+          popped ? ' celebration-particle-inner--popped' : ''
+        }`}
+      >
+        {p.shape === 'star' && (
+          <svg width={p.size} height={p.size} viewBox="0 0 40 40" aria-hidden="true">
+            <polygon
+              points="20,2 25,14 38,15 28,24 31,37 20,30 9,37 12,24 2,15 15,14"
+              fill={p.color}
+              stroke="#FFFFFF"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
+        {p.shape === 'circle' && (
+          <svg width={p.size} height={p.size} viewBox="0 0 40 40" aria-hidden="true">
+            <circle cx="20" cy="20" r="15" fill={p.color} stroke="#FFFFFF" strokeWidth="3" />
+            <circle cx="14" cy="14" r="4" fill="rgba(255,255,255,0.65)" />
+          </svg>
+        )}
+        {p.shape === 'heart' && (
+          <svg width={p.size} height={p.size} viewBox="0 0 40 40" aria-hidden="true">
+            <path
+              d="M20 35 C20 35 5 25 5 14 C5 8.5 9.5 5 14.5 5 C17.5 5 19.3 6.7 20 8.5 C20.7 6.7 22.5 5 25.5 5 C30.5 5 35 8.5 35 14 C35 25 20 35 20 35 Z"
+              fill={p.color}
+              stroke="#FFFFFF"
+              strokeWidth="2.5"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
+      </span>
+    </button>
+  );
+});
+
 export function CelebrationOverlay({
   active,
   onParticlePop,
@@ -38,84 +106,25 @@ export function CelebrationOverlay({
   active: boolean;
   onParticlePop?: () => void;
 }) {
-  const [poppedIds, setPoppedIds] = useState<Set<number>>(() => new Set());
+  const [prevActive, setPrevActive] = useState(active);
   const [burstSeed, setBurstSeed] = useState(1);
 
-  useEffect(() => {
+  if (active !== prevActive) {
+    setPrevActive(active);
     if (active) {
-      setPoppedIds(new Set());
       setBurstSeed((s) => s + 1);
     }
-  }, [active]);
+  }
 
   const particles = useMemo(() => buildParticles(burstSeed), [burstSeed]);
 
   if (!active) return null;
 
-  const handlePop = (id: number) => {
-    setPoppedIds((prev) => {
-      if (prev.has(id)) return prev;
-      const next = new Set(prev);
-      next.add(id);
-      return next;
-    });
-    onParticlePop?.();
-  };
-
   return (
     <div className="celebration-overlay" data-testid="celebration-overlay">
-      {particles.map((p) => {
-        const popped = poppedIds.has(p.id);
-        return (
-          <button
-            key={`${burstSeed}-${p.id}`}
-            type="button"
-            aria-label="Pop celebration star"
-            className={`celebration-particle${popped ? ' celebration-particle--popped' : ''}`}
-            style={{
-              left: `${p.leftPct}%`,
-              top: 0,
-              animationDelay: popped ? '0s' : `${p.delaySec}s`,
-              ['--dur' as string]: `${p.durationSec}s`,
-              ['--drift-mid' as string]: `${p.driftMidPx}px`,
-              ['--drift-end' as string]: `${p.driftEndPx}px`,
-            }}
-            onPointerDown={(e) => {
-              e.stopPropagation();
-              handlePop(p.id);
-            }}
-          >
-            {p.shape === 'star' && (
-              <svg width={p.size} height={p.size} viewBox="0 0 40 40" aria-hidden="true">
-                <polygon
-                  points="20,2 25,14 38,15 28,24 31,37 20,30 9,37 12,24 2,15 15,14"
-                  fill={p.color}
-                  stroke="#FFFFFF"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            )}
-            {p.shape === 'circle' && (
-              <svg width={p.size} height={p.size} viewBox="0 0 40 40" aria-hidden="true">
-                <circle cx="20" cy="20" r="15" fill={p.color} stroke="#FFFFFF" strokeWidth="3" />
-                <circle cx="14" cy="14" r="4" fill="rgba(255,255,255,0.65)" />
-              </svg>
-            )}
-            {p.shape === 'heart' && (
-              <svg width={p.size} height={p.size} viewBox="0 0 40 40" aria-hidden="true">
-                <path
-                  d="M20 35 C20 35 5 25 5 14 C5 8.5 9.5 5 14.5 5 C17.5 5 19.3 6.7 20 8.5 C20.7 6.7 22.5 5 25.5 5 C30.5 5 35 8.5 35 14 C35 25 20 35 20 35 Z"
-                  fill={p.color}
-                  stroke="#FFFFFF"
-                  strokeWidth="2.5"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            )}
-          </button>
-        );
-      })}
+      {particles.map((p) => (
+        <CelebrationParticle key={`${burstSeed}-${p.id}`} particle={p} onPop={onParticlePop} />
+      ))}
     </div>
   );
 }

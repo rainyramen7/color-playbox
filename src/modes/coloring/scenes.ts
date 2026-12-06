@@ -63,7 +63,321 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 2. Butterfly
+  // 2. Oona the Puffin
+  {
+    id: 'oona-puffin',
+    title: 'Oona the Puffin',
+    viewBox: '0 0 600 480',
+    celebrationAnim: 'flutter',
+    regions: [
+      {
+        id: 'rock',
+        tag: 'path',
+        attrs: { d: 'M56 462 C72 396 172 374 300 374 C428 374 528 396 544 462 Z' },
+      },
+      {
+        id: 'wing-l',
+        tag: 'path',
+        attrs: { d: 'M184 218 C110 192 66 232 82 282 C96 322 154 318 194 282 Z' },
+      },
+      {
+        id: 'wing-r',
+        tag: 'path',
+        attrs: { d: 'M368 228 C440 206 492 242 476 288 C462 326 404 322 362 288 Z' },
+      },
+      { id: 'body', tag: 'ellipse', attrs: { cx: 278, cy: 276, rx: 104, ry: 98 } },
+      { id: 'belly', tag: 'ellipse', attrs: { cx: 298, cy: 290, rx: 66, ry: 72 } },
+      {
+        id: 'foot-l',
+        tag: 'path',
+        attrs: { d: 'M206 356 L180 404 C204 420 248 420 268 402 L248 356 Z' },
+      },
+      {
+        id: 'foot-r',
+        tag: 'path',
+        attrs: { d: 'M308 356 L288 402 C308 420 352 420 376 404 L350 356 Z' },
+      },
+      { id: 'head', tag: 'circle', attrs: { cx: 278, cy: 136, r: 82 } },
+      { id: 'cheek', tag: 'ellipse', attrs: { cx: 304, cy: 146, rx: 48, ry: 50 } },
+      {
+        id: 'beak-base',
+        tag: 'path',
+        attrs: { d: 'M346 112 L398 118 C406 144 404 168 394 188 L342 184 C350 160 352 136 346 112 Z' },
+      },
+      {
+        id: 'beak-tip',
+        tag: 'path',
+        attrs: { d: 'M398 118 C436 124 468 142 474 162 C464 180 430 190 394 188 C404 168 406 144 398 118 Z' },
+      },
+    ],
+    decorations: [
+      { id: 'eye', tag: 'circle', attrs: { cx: 310, cy: 132, r: 10, fill: '#2D2A32' } },
+      { id: 'brow', tag: 'path', attrs: { d: 'M292 114 Q310 104 328 114', fill: 'none' } },
+      { id: 'smile', tag: 'path', attrs: { d: 'M324 164 Q338 174 348 162', fill: 'none' } },
+      {
+        id: 'toes',
+        tag: 'path',
+        attrs: { d: 'M212 396 L216 412 M238 396 L240 412 M316 396 L318 412 M342 396 L346 412', fill: 'none' },
+      },
+    ],
+  },
+
+  // 3. Baba the Baby Puffin
+  {
+    id: 'baba-puffin',
+    title: 'Baba the Baby Puffin',
+    viewBox: '0 0 600 480',
+    celebrationAnim: 'bounce',
+    regions: [
+      {
+        id: 'tuft',
+        tag: 'path',
+        attrs: { d: 'M270 86 C262 34 304 28 310 66 C332 36 364 56 334 94 Z' },
+      },
+      {
+        id: 'wing-l',
+        tag: 'path',
+        attrs: { d: 'M190 244 C118 228 84 268 104 312 C122 348 176 336 202 302 Z' },
+      },
+      {
+        id: 'wing-r',
+        tag: 'path',
+        attrs: { d: 'M410 244 C482 228 516 268 496 312 C478 348 424 336 398 302 Z' },
+      },
+      { id: 'body', tag: 'ellipse', attrs: { cx: 300, cy: 292, rx: 122, ry: 108 } },
+      { id: 'belly', tag: 'ellipse', attrs: { cx: 300, cy: 310, rx: 78, ry: 74 } },
+      {
+        id: 'foot-l',
+        tag: 'path',
+        attrs: { d: 'M218 378 L190 426 C216 444 260 444 282 424 L260 378 Z' },
+      },
+      {
+        id: 'foot-r',
+        tag: 'path',
+        attrs: { d: 'M340 378 L318 424 C340 444 384 444 410 426 L382 378 Z' },
+      },
+      { id: 'head', tag: 'ellipse', attrs: { cx: 300, cy: 162, rx: 102, ry: 82 } },
+      {
+        id: 'beak',
+        tag: 'path',
+        attrs: { d: 'M268 174 Q300 154 332 174 Q316 218 300 222 Q284 218 268 174 Z' },
+      },
+    ],
+    decorations: [
+      { id: 'eye-l', tag: 'circle', attrs: { cx: 256, cy: 150, r: 12, fill: '#2D2A32' } },
+      { id: 'eye-r', tag: 'circle', attrs: { cx: 344, cy: 150, r: 12, fill: '#2D2A32' } },
+      { id: 'cheek-l', tag: 'path', attrs: { d: 'M222 178 Q232 186 242 178', fill: 'none' } },
+      { id: 'cheek-r', tag: 'path', attrs: { d: 'M358 178 Q368 186 378 178', fill: 'none' } },
+      { id: 'smile', tag: 'path', attrs: { d: 'M278 216 Q300 232 322 216', fill: 'none' } },
+      {
+        id: 'toes',
+        tag: 'path',
+        attrs: { d: 'M222 418 L226 434 M248 418 L250 434 M350 418 L352 434 M374 418 L378 434', fill: 'none' },
+      },
+    ],
+  },
+
+  // 4. Mossy the Shrew
+  {
+    id: 'mossy-shrew',
+    title: 'Mossy the Shrew',
+    viewBox: '0 0 600 480',
+    celebrationAnim: 'bounce',
+    regions: [
+      {
+        id: 'tail',
+        tag: 'path',
+        attrs: { d: 'M148 378 C84 388 52 344 72 296 C88 264 124 282 108 312 C98 332 116 352 152 346 Z' },
+      },
+      { id: 'ear-l', tag: 'circle', attrs: { cx: 174, cy: 112, r: 50 } },
+      { id: 'ear-r', tag: 'circle', attrs: { cx: 316, cy: 112, r: 50 } },
+      { id: 'body', tag: 'ellipse', attrs: { cx: 246, cy: 316, rx: 112, ry: 102 } },
+      { id: 'belly', tag: 'ellipse', attrs: { cx: 246, cy: 332, rx: 68, ry: 68 } },
+      { id: 'paw-l', tag: 'ellipse', attrs: { cx: 176, cy: 404, rx: 40, ry: 26 } },
+      { id: 'paw-r', tag: 'ellipse', attrs: { cx: 316, cy: 404, rx: 40, ry: 26 } },
+      { id: 'head', tag: 'ellipse', attrs: { cx: 246, cy: 184, rx: 94, ry: 74 } },
+      {
+        id: 'snout',
+        tag: 'path',
+        attrs: { d: 'M296 164 C338 164 384 182 394 202 C382 224 336 238 292 232 C282 210 284 184 296 164 Z' },
+      },
+      {
+        id: 'leaf',
+        tag: 'path',
+        attrs: { d: 'M432 344 C446 276 516 254 552 292 C546 346 490 374 432 344 Z' },
+      },
+      { id: 'berry', tag: 'circle', attrs: { cx: 468, cy: 386, r: 46 } },
+    ],
+    decorations: [
+      { id: 'eye-l', tag: 'circle', attrs: { cx: 224, cy: 170, r: 10, fill: '#2D2A32' } },
+      { id: 'eye-r', tag: 'circle', attrs: { cx: 282, cy: 170, r: 10, fill: '#2D2A32' } },
+      { id: 'nose', tag: 'circle', attrs: { cx: 392, cy: 202, r: 11, fill: '#2D2A32' } },
+      { id: 'smile', tag: 'path', attrs: { d: 'M298 220 Q320 236 342 222', fill: 'none' } },
+      { id: 'whiskers-l', tag: 'path', attrs: { d: 'M182 198 L128 190 M182 214 L128 222', fill: 'none' } },
+      { id: 'whiskers-r', tag: 'path', attrs: { d: 'M366 196 L418 186 M366 214 L418 224', fill: 'none' } },
+      { id: 'leaf-vein', tag: 'path', attrs: { d: 'M454 334 Q496 314 532 300', fill: 'none' } },
+      { id: 'berry-cap', tag: 'path', attrs: { d: 'M454 344 L468 356 L482 344', fill: 'none' } },
+    ],
+  },
+
+  // 5. May the Rabbit
+  {
+    id: 'may-rabbit',
+    title: 'May the Rabbit',
+    viewBox: '0 0 600 480',
+    celebrationAnim: 'bounce',
+    regions: [
+      { id: 'tail', tag: 'circle', attrs: { cx: 422, cy: 348, r: 48 } },
+      {
+        id: 'ear-l',
+        tag: 'path',
+        attrs: { d: 'M206 182 C164 106 178 24 224 26 C262 28 272 104 256 180 Z' },
+      },
+      {
+        id: 'ear-l-inner',
+        tag: 'path',
+        attrs: { d: 'M214 156 C194 106 202 56 224 58 C244 60 248 106 240 156 Z' },
+      },
+      {
+        id: 'ear-r',
+        tag: 'path',
+        attrs: { d: 'M312 180 C296 104 306 28 344 26 C390 24 404 106 362 182 Z' },
+      },
+      {
+        id: 'ear-r-inner',
+        tag: 'path',
+        attrs: { d: 'M328 156 C320 106 324 60 344 58 C366 56 374 106 354 156 Z' },
+      },
+      { id: 'body', tag: 'ellipse', attrs: { cx: 284, cy: 334, rx: 112, ry: 96 } },
+      { id: 'belly', tag: 'ellipse', attrs: { cx: 284, cy: 346, rx: 66, ry: 62 } },
+      { id: 'paw-l', tag: 'ellipse', attrs: { cx: 208, cy: 422, rx: 44, ry: 26 } },
+      { id: 'paw-r', tag: 'ellipse', attrs: { cx: 360, cy: 422, rx: 44, ry: 26 } },
+      { id: 'head', tag: 'ellipse', attrs: { cx: 284, cy: 204, rx: 102, ry: 82 } },
+    ],
+    decorations: [
+      { id: 'eye-l', tag: 'circle', attrs: { cx: 244, cy: 194, r: 10, fill: '#2D2A32' } },
+      { id: 'eye-r', tag: 'circle', attrs: { cx: 324, cy: 194, r: 10, fill: '#2D2A32' } },
+      { id: 'nose', tag: 'polygon', attrs: { points: '272,216 296,216 284,230', fill: '#2D2A32' } },
+      { id: 'mouth', tag: 'path', attrs: { d: 'M262 242 Q273 254 284 240 Q295 254 306 242', fill: 'none' } },
+      { id: 'whiskers-l', tag: 'path', attrs: { d: 'M152 212 L208 218 M152 238 L208 234', fill: 'none' } },
+      { id: 'whiskers-r', tag: 'path', attrs: { d: 'M416 212 L360 218 M416 238 L360 234', fill: 'none' } },
+    ],
+  },
+
+  // 6. Silky the Seal Pup
+  {
+    id: 'silky-seal',
+    title: 'Silky the Seal Pup',
+    viewBox: '0 0 600 480',
+    celebrationAnim: 'flutter',
+    regions: [
+      {
+        id: 'wave',
+        tag: 'path',
+        attrs: { d: 'M44 452 C68 378 164 362 296 368 C428 374 522 384 556 452 Z' },
+      },
+      {
+        id: 'tail-fin',
+        tag: 'path',
+        attrs: {
+          d: 'M430 320 C464 266 520 222 550 248 C568 266 544 302 510 318 C544 334 558 366 534 382 C502 400 456 368 424 348 Z',
+        },
+      },
+      {
+        id: 'flipper-back',
+        tag: 'path',
+        attrs: { d: 'M168 326 C112 332 76 362 96 388 C114 410 170 392 198 360 Z' },
+      },
+      {
+        id: 'body',
+        tag: 'path',
+        attrs: {
+          d: 'M136 270 C130 198 228 192 314 232 C384 264 434 296 452 336 C434 382 350 398 258 394 C172 390 138 340 136 270 Z',
+        },
+      },
+      { id: 'spot-1', tag: 'circle', attrs: { cx: 288, cy: 266, r: 28 } },
+      { id: 'spot-2', tag: 'circle', attrs: { cx: 356, cy: 306, r: 26 } },
+      { id: 'spot-3', tag: 'circle', attrs: { cx: 304, cy: 344, r: 24 } },
+      {
+        id: 'flipper-front',
+        tag: 'path',
+        attrs: { d: 'M194 316 C222 338 258 378 242 406 C222 434 166 410 156 356 C152 334 174 312 194 316 Z' },
+      },
+      { id: 'head', tag: 'ellipse', attrs: { cx: 174, cy: 176, rx: 86, ry: 74 } },
+    ],
+    decorations: [
+      { id: 'eye-l', tag: 'circle', attrs: { cx: 138, cy: 162, r: 11, fill: '#2D2A32' } },
+      { id: 'eye-r', tag: 'circle', attrs: { cx: 204, cy: 162, r: 11, fill: '#2D2A32' } },
+      { id: 'nose', tag: 'ellipse', attrs: { cx: 168, cy: 188, rx: 14, ry: 9, fill: '#2D2A32' } },
+      { id: 'smile', tag: 'path', attrs: { d: 'M140 206 Q168 228 196 206', fill: 'none' } },
+      { id: 'whiskers-l', tag: 'path', attrs: { d: 'M122 196 L74 188 M122 210 L76 218', fill: 'none' } },
+      { id: 'whiskers-r', tag: 'path', attrs: { d: 'M216 196 L264 188 M216 210 L262 218', fill: 'none' } },
+      { id: 'wave-curl', tag: 'path', attrs: { d: 'M98 424 Q146 406 194 424 M388 424 Q440 406 492 424', fill: 'none' } },
+    ],
+  },
+
+  // 7. Bernie the Hermit Crab
+  {
+    id: 'bernie-crab',
+    title: 'Bernie the Hermit Crab',
+    viewBox: '0 0 600 480',
+    celebrationAnim: 'shimmer',
+    regions: [
+      {
+        id: 'shell-tip',
+        tag: 'path',
+        attrs: { d: 'M442 74 C498 38 558 68 548 122 C540 162 490 182 446 164 Z' },
+      },
+      {
+        id: 'shell-band-2',
+        tag: 'path',
+        attrs: { d: 'M326 108 C374 62 454 74 484 128 C510 176 484 242 424 268 L342 232 Z' },
+      },
+      {
+        id: 'shell-band-1',
+        tag: 'path',
+        attrs: {
+          d: 'M162 246 C158 142 234 90 322 108 C388 122 424 188 402 260 C380 322 296 342 216 320 C178 308 164 282 162 246 Z',
+        },
+      },
+      {
+        id: 'leg-l',
+        tag: 'path',
+        attrs: { d: 'M206 376 C162 386 128 414 142 442 C156 462 198 446 226 406 Z' },
+      },
+      {
+        id: 'leg-r',
+        tag: 'path',
+        attrs: { d: 'M364 376 C408 386 442 414 428 442 C414 462 372 446 344 406 Z' },
+      },
+      { id: 'body', tag: 'ellipse', attrs: { cx: 285, cy: 336, rx: 100, ry: 68 } },
+      {
+        id: 'claw-l',
+        tag: 'path',
+        attrs: {
+          d: 'M190 354 C128 368 68 336 62 284 C58 238 100 208 138 222 C154 230 150 252 124 268 L160 278 C182 290 194 316 190 354 Z',
+        },
+      },
+      {
+        id: 'claw-r',
+        tag: 'path',
+        attrs: {
+          d: 'M380 354 C442 368 502 336 508 284 C512 238 470 208 432 222 C416 230 420 252 446 268 L410 278 C388 290 376 316 380 354 Z',
+        },
+      },
+    ],
+    decorations: [
+      { id: 'stalk-l', tag: 'path', attrs: { d: 'M252 272 L240 232', fill: 'none' } },
+      { id: 'stalk-r', tag: 'path', attrs: { d: 'M318 272 L330 232', fill: 'none' } },
+      { id: 'eye-l', tag: 'circle', attrs: { cx: 238, cy: 224, r: 12, fill: '#2D2A32' } },
+      { id: 'eye-r', tag: 'circle', attrs: { cx: 332, cy: 224, r: 12, fill: '#2D2A32' } },
+      { id: 'grin', tag: 'path', attrs: { d: 'M242 342 Q285 376 328 342', fill: 'none' } },
+      { id: 'dimple-l', tag: 'path', attrs: { d: 'M234 338 Q242 346 248 340', fill: 'none' } },
+      { id: 'dimple-r', tag: 'path', attrs: { d: 'M322 340 Q328 346 336 338', fill: 'none' } },
+    ],
+  },
+
+  // 8. Butterfly
   {
     id: 'butterfly',
     title: 'Butterfly',
@@ -104,7 +418,7 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 3. Friendly Cat
+  // 9. Friendly Cat
   {
     id: 'cat',
     title: 'Friendly Cat',
@@ -134,7 +448,7 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 4. Rocket Ship
+  // 10. Rocket Ship
   {
     id: 'rocket',
     title: 'Rocket Ship',
@@ -164,7 +478,7 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 5. Smiling Sun & Flowers
+  // 11. Smiling Sun & Flowers
   {
     id: 'sun-flowers',
     title: 'Smiling Sun & Flowers',
@@ -190,7 +504,7 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 6. Toy Car
+  // 12. Toy Car
   {
     id: 'car',
     title: 'Toy Car',
@@ -217,7 +531,7 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 7. Ice Cream Cone
+  // 13. Ice Cream Cone
   {
     id: 'ice-cream',
     title: 'Ice Cream Cone',
@@ -236,7 +550,7 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 8. Happy Fish & Bubbles
+  // 14. Happy Fish & Bubbles
   {
     id: 'fish',
     title: 'Happy Fish & Bubbles',
@@ -261,7 +575,7 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 9. Cute Dinosaur
+  // 15. Cute Dinosaur
   {
     id: 'dinosaur',
     title: 'Cute Dinosaur',
@@ -288,7 +602,7 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 10. Hot Air Balloon
+  // 16. Hot Air Balloon
   {
     id: 'hot-air-balloon',
     title: 'Hot Air Balloon',
@@ -308,7 +622,7 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 11. Cozy House
+  // 17. Cozy House
   {
     id: 'house',
     title: 'Cozy House',
@@ -328,7 +642,7 @@ export const COLORING_SCENES: readonly ColoringScene[] = [
     ],
   },
 
-  // 12. Cupcake
+  // 18. Cupcake
   {
     id: 'cupcake',
     title: 'Cupcake',

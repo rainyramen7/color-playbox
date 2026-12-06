@@ -9,7 +9,10 @@ import {
   STROKE_COMPLETION_THRESHOLD,
   createTraceState,
   applyTracePoint,
+  applyTracePoints,
   getActiveGuideStrokeIndex,
+  getStrokeArcLength,
+  getGuideDotPosition,
 } from '../trace/traceEngine';
 
 describe('trace character definitions', () => {
@@ -129,5 +132,44 @@ describe('direction-agnostic traceEngine', () => {
       if (step > maxStep) maxStep = step;
     }
     expect(maxStep).toBeLessThan(0.12);
+  });
+
+  it('moves the guide dot at a calm constant arc-length speed proportional to stroke length', () => {
+    const charI = ABC_CHARACTERS.find((c) => c.label === 'I')!;
+    const charW = ABC_CHARACTERS.find((c) => c.label === 'W')!;
+    const stateI = createTraceState(charI);
+    const stateW = createTraceState(charW);
+
+    const shortStroke = stateI.strokes[1].checkpoints; // short top bar (~0.36)
+    const longStroke = stateW.strokes[0].checkpoints;  // long W zig-zag (~2.4+)
+    expect(getStrokeArcLength(longStroke)).toBeGreaterThan(getStrokeArcLength(shortStroke) * 3);
+
+    // At 1200ms (just past start pause), the long W stroke should NOT be near the end yet
+    const wEarly = getGuideDotPosition(longStroke, 1200);
+    expect(wEarly.progress).toBeGreaterThan(0);
+    expect(wEarly.progress).toBeLessThan(0.25);
+
+    // During start pause (e.g. 200ms), dot rests cleanly at start point
+    const wStart = getGuideDotPosition(longStroke, 200);
+    expect(wStart.progress).toBe(0);
+    expect(wStart.point).toEqual(longStroke[0]);
+
+    // Check constant-ish speed: displacement over 500ms in the middle of W stays calm (<= 0.22 units)
+    const p1 = getGuideDotPosition(longStroke, 2000).point;
+    const p2 = getGuideDotPosition(longStroke, 2500).point;
+    expect(Math.hypot(p2.x - p1.x, p2.y - p1.y)).toBeLessThan(0.22);
+  });
+
+  it('batches multiple trace points in applyTracePoints cleanly without extra mutation on misses', () => {
+    const charI = ABC_CHARACTERS.find((c) => c.label === 'I')!;
+    const initial = createTraceState(charI);
+
+    const miss = applyTracePoints(initial, [{ x: 0.99, y: 0.99 }, { x: 0.01, y: 0.01 }], 0.03);
+    expect(miss.state).toBe(initial);
+    expect(miss.hitAny).toBe(false);
+
+    const hit = applyTracePoints(initial, initial.strokes[0].checkpoints, 0.08);
+    expect(hit.state.strokes[0].complete).toBe(true);
+    expect(hit.newlyFilledCount).toBeGreaterThan(0);
   });
 });
