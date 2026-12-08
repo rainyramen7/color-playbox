@@ -42,4 +42,13 @@ describe('PWA & iPad offline constraints', () => {
     expect(css).not.toMatch(/\.color-blob\s*\{[^}]*width:\s*56px/);
     expect(css).not.toMatch(/\.coloring-dock\s*\{[^}]*56px/);
   });
+
+  it('uses wide chunky nav-arrow-btn pills (>= 100x72px) and auto-reloads on SW controllerchange', () => {
+    const css = readFileSync(resolve(root, 'src/styles/global.css'), 'utf8');
+    expect(css).toMatch(/\.nav-arrow-btn\s*\{[^}]*min-width:\s*112px/);
+    expect(css).toMatch(/\.nav-arrow-btn\s*\{[^}]*height:\s*74px/);
+
+    const mainTsx = readFileSync(resolve(root, 'src/main.tsx'), 'utf8');
+    expect(mainTsx).toContain('controllerchange');
+  });
 });

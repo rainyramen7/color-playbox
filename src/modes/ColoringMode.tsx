@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
+import { NavArrowButton } from '../components/NavArrowButton';
 import { TODDLER_PALETTE } from '../palette';
 import { COLORING_SCENES, type ColoringRegion, type ColoringScene } from './coloring/scenes';
 import {
@@ -340,56 +341,37 @@ export function ColoringMode() {
   return (
     <section className="mode-shell" aria-label="Coloring Pictures">
       <div className="mode-topbar">
-        <button
-          type="button"
-          className="circle-btn"
-          aria-label="Previous picture"
+        <NavArrowButton
+          direction="prev"
+          ariaLabel="Previous picture"
           onClick={() => switchScene(-1)}
-        >
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path
-              d="M20 7 L11 16 L20 25"
-              stroke="#2D2A32"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+        />
 
-        <button
-          type="button"
-          className="circle-btn"
-          aria-label="Reset picture"
-          onClick={resetPicture}
-        >
-          <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-            <path
-              d="M28 18 A10 10 0 1 1 25 10.5"
-              stroke="#9B5DE5"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
-            <polygon points="28,6 28,15 19,14" fill="#9B5DE5" />
-          </svg>
-        </button>
+        <div className="topbar-center">
+          <button
+            type="button"
+            className="circle-btn"
+            aria-label="Reset picture"
+            onClick={resetPicture}
+          >
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <path
+                d="M28 18 A10 10 0 1 1 25 10.5"
+                stroke="#9B5DE5"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+              />
+              <polygon points="28,6 28,15 19,14" fill="#9B5DE5" />
+            </svg>
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className={`circle-btn${celebrating ? ' circle-btn--pulse' : ''}`}
-          aria-label="Next picture"
+        <NavArrowButton
+          direction="next"
+          ariaLabel="Next picture"
+          pulse={celebrating}
           onClick={() => switchScene(1)}
-        >
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path
-              d="M12 7 L21 16 L12 25"
-              stroke={celebrating ? '#FFFFFF' : '#2D2A32'}
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+        />
       </div>
 
       <div className="coloring-body">

@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
+import { NavArrowButton } from '../components/NavArrowButton';
 import {
   applySortMatch,
   createBalloonRound,
@@ -302,49 +303,41 @@ export function CountMode() {
   return (
     <section className="mode-shell" aria-label="Count and Color">
       <div className="mode-topbar">
-        <button
-          type="button"
-          className={`pill-btn${subMode === 'balloons' ? ' pill-btn--active' : ''}`}
-          aria-label="Pop and Count Balloons"
-          onClick={() => switchSubMode('balloons')}
-        >
-          <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-            <ellipse cx="18" cy="14" rx="10" ry="12" fill="#FF4D6D" stroke="#2D2A32" strokeWidth="2.8" />
-            <path d="M18 26 Q16 31 20 34" stroke="#2D2A32" strokeWidth="2.5" strokeLinecap="round" />
-            <text x="18" y="19" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="900">1</text>
-          </svg>
-        </button>
+        <span className="topbar-spacer" aria-hidden="true" />
 
-        <button
-          type="button"
-          className={`pill-btn${subMode === 'sort' ? ' pill-btn--active' : ''}`}
-          aria-label="Color Bucket Sort"
-          onClick={() => switchSubMode('sort')}
-        >
-          <svg width="36" height="34" viewBox="0 0 40 36" fill="none" aria-hidden="true">
-            <polygon points="7,12 33,12 29,31 11,31" fill="#2EC4B6" stroke="#2D2A32" strokeWidth="2.8" strokeLinejoin="round" />
-            <path d="M12 12 C12 4 28 4 28 12" stroke="#2D2A32" strokeWidth="2.8" fill="none" />
-          </svg>
-        </button>
+        <div className="topbar-center">
+          <button
+            type="button"
+            className={`pill-btn${subMode === 'balloons' ? ' pill-btn--active' : ''}`}
+            aria-label="Pop and Count Balloons"
+            onClick={() => switchSubMode('balloons')}
+          >
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <ellipse cx="18" cy="14" rx="10" ry="12" fill="#FF4D6D" stroke="#2D2A32" strokeWidth="2.8" />
+              <path d="M18 26 Q16 31 20 34" stroke="#2D2A32" strokeWidth="2.5" strokeLinecap="round" />
+              <text x="18" y="19" textAnchor="middle" fill="#FFFFFF" fontSize="13" fontWeight="900">1</text>
+            </svg>
+          </button>
 
-        <div style={{ width: 8 }} />
+          <button
+            type="button"
+            className={`pill-btn${subMode === 'sort' ? ' pill-btn--active' : ''}`}
+            aria-label="Color Bucket Sort"
+            onClick={() => switchSubMode('sort')}
+          >
+            <svg width="38" height="36" viewBox="0 0 40 36" fill="none" aria-hidden="true">
+              <polygon points="7,12 33,12 29,31 11,31" fill="#2EC4B6" stroke="#2D2A32" strokeWidth="2.8" strokeLinejoin="round" />
+              <path d="M12 12 C12 4 28 4 28 12" stroke="#2D2A32" strokeWidth="2.8" fill="none" />
+            </svg>
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className={`circle-btn${isCelebrating ? ' circle-btn--pulse' : ''}`}
-          aria-label="Next round"
+        <NavArrowButton
+          direction="next"
+          ariaLabel="Next round"
+          pulse={isCelebrating}
           onClick={subMode === 'balloons' ? advanceBalloonRound : advanceSortRound}
-        >
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path
-              d="M12 7 L21 16 L12 25"
-              stroke={isCelebrating ? '#FFFFFF' : '#2D2A32'}
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+        />
       </div>
 
       {subMode === 'balloons' && (

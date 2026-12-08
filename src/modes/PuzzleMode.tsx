@@ -1,5 +1,6 @@
 import { createElement, memo, useCallback, useEffect, useRef, useState } from 'react';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
+import { NavArrowButton } from '../components/NavArrowButton';
 import { PUZZLES, type PuzzleDef, type PuzzlePieceDef, type PuzzleShape } from './puzzles/puzzles';
 import {
   createPuzzleState,
@@ -367,56 +368,37 @@ export function PuzzleMode() {
   return (
     <section className="mode-shell" aria-label="Peg Puzzles">
       <div className="mode-topbar">
-        <button
-          type="button"
-          className="circle-btn"
-          aria-label="Previous puzzle"
+        <NavArrowButton
+          direction="prev"
+          ariaLabel="Previous puzzle"
           onClick={() => loadPuzzle(puzzleIndex - 1)}
-        >
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path
-              d="M20 7 L11 16 L20 25"
-              stroke="#2D2A32"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+        />
 
-        <button
-          type="button"
-          className="circle-btn"
-          aria-label="Reset puzzle"
-          onClick={resetPuzzle}
-        >
-          <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
-            <path
-              d="M28 18 A10 10 0 1 1 25 10.5"
-              stroke="#9B5DE5"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
-            <polygon points="28,6 28,15 19,14" fill="#9B5DE5" />
-          </svg>
-        </button>
+        <div className="topbar-center">
+          <button
+            type="button"
+            className="circle-btn"
+            aria-label="Reset puzzle"
+            onClick={resetPuzzle}
+          >
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <path
+                d="M28 18 A10 10 0 1 1 25 10.5"
+                stroke="#9B5DE5"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+              />
+              <polygon points="28,6 28,15 19,14" fill="#9B5DE5" />
+            </svg>
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className={`circle-btn${puzzleState.complete ? ' circle-btn--pulse' : ''}`}
-          aria-label="Next puzzle"
+        <NavArrowButton
+          direction="next"
+          ariaLabel="Next puzzle"
+          pulse={puzzleState.complete}
           onClick={() => loadPuzzle(puzzleIndex + 1)}
-        >
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path
-              d="M12 7 L21 16 L12 25"
-              stroke={puzzleState.complete ? '#FFFFFF' : '#2D2A32'}
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+        />
       </div>
 
       <div className="puzzle-body">

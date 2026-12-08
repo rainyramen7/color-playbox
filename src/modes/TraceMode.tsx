@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
+import { NavArrowButton } from '../components/NavArrowButton';
 import { pickNextBrightColor, TODDLER_PALETTE, type ColorSwatch } from '../palette';
 import { getCharactersForDeck, type Point, type TraceDeck } from '../trace/characters';
 import {
@@ -587,58 +588,33 @@ export function TraceMode() {
   return (
     <section className="mode-shell" aria-label="Rainbow Trace">
       <div className="mode-topbar">
-        <button
-          type="button"
-          className={`pill-btn${deck === 'abc' ? ' pill-btn--active' : ''}`}
-          aria-label="ABC"
-          onClick={() => loadCharacter('abc', 0)}
-        >
-          ABC
-        </button>
-        <button
-          type="button"
-          className={`pill-btn${deck === '123' ? ' pill-btn--active' : ''}`}
-          aria-label="123"
-          onClick={() => loadCharacter('123', 0)}
-        >
-          123
-        </button>
+        <NavArrowButton direction="prev" ariaLabel="Previous" onClick={goPrev} />
 
-        <div style={{ width: 12 }} />
+        <div className="topbar-center">
+          <button
+            type="button"
+            className={`pill-btn${deck === 'abc' ? ' pill-btn--active' : ''}`}
+            aria-label="ABC"
+            onClick={() => loadCharacter('abc', 0)}
+          >
+            ABC
+          </button>
+          <button
+            type="button"
+            className={`pill-btn${deck === '123' ? ' pill-btn--active' : ''}`}
+            aria-label="123"
+            onClick={() => loadCharacter('123', 0)}
+          >
+            123
+          </button>
+        </div>
 
-        <button
-          type="button"
-          className="circle-btn"
-          aria-label="Previous"
-          onClick={goPrev}
-        >
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path
-              d="M20 7 L11 16 L20 25"
-              stroke="#2D2A32"
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          className={`circle-btn${traceState.complete ? ' circle-btn--pulse' : ''}`}
-          aria-label="Next"
+        <NavArrowButton
+          direction="next"
+          ariaLabel="Next"
+          pulse={traceState.complete}
           onClick={goNext}
-        >
-          <svg width="32" height="32" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-            <path
-              d="M12 7 L21 16 L12 25"
-              stroke={traceState.complete ? '#FFFFFF' : '#2D2A32'}
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
+        />
       </div>
 
       <div
